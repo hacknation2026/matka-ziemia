@@ -208,7 +208,7 @@ function BufferedTileLayer({ bufferTiles = 2 }: { bufferTiles?: number }) {
 
 export default function LeafletMap({
   parcel,
-  className = "h-screen w-full",
+  className = "h-full w-full",
   fitPaddingBottom,
 }: Props) {
   return (
