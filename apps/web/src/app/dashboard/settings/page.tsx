@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   };
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-white md:flex-row">
+    <div className="flex h-full flex-col overflow-hidden bg-white md:flex-row">
       <AppBar
         title="Ustawienia"
         subtitle="Konto i bezpieczeństwo"

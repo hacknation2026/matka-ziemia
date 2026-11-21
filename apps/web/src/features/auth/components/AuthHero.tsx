@@ -11,7 +11,7 @@ const STEPS = [
 // Na telefonie tylko logo, hasło i Matka Ziemia (jak w aplikacji mobilnej).
 export default function AuthHero() {
   return (
-    <section className="relative flex h-[300px] shrink-0 flex-col overflow-hidden bg-[linear-gradient(165deg,#F6FBF3_0%,#E2F1DA_50%,#BFE0AE_100%)] px-6 pt-8 lg:h-auto lg:min-h-dvh lg:px-14 lg:pt-10 xl:px-20">
+    <section className="relative flex h-[300px] shrink-0 flex-col overflow-hidden bg-[linear-gradient(165deg,#F6FBF3_0%,#E2F1DA_50%,#BFE0AE_100%)] px-6 pt-8 lg:h-auto lg:px-14 lg:pt-10 xl:px-20">
       <Logo />
       <h1 className="relative z-10 mt-5 max-w-[7.6em] font-hero text-[25px] leading-[1.04] font-extrabold tracking-tight text-soil lg:mt-10 lg:max-w-[12ch] lg:text-[60px] xl:text-[68px] lg:[@media(max-height:820px)]:mt-7 lg:[@media(max-height:820px)]:text-[52px]">
         Sprawdź, czy Twojej ziemi nie brakuje{" "}

@@ -178,7 +178,7 @@ export default function DashboardView({
   const title = section === SAVED ? "Moje działki" : "Sprawdź działkę";
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-white md:flex-row">
+    <div className="flex h-full flex-col overflow-hidden bg-white md:flex-row">
       <AppBar
         title={title}
         subtitle={

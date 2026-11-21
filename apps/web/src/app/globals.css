@@ -21,10 +21,21 @@
 }
 
 @layer base {
+  /* Wysokość aplikacji liczona od okna (html → body → h-full), a nie od jednostek
+     dvh/vh: w zainstalowanej aplikacji na Androidzie z 3 przyciskami nawigacji dvh/vh
+     bywają większe od okna o wysokość paska przycisków i strona się przewijała. */
   html,
   body {
+    height: 100%;
     background: #ffffff;
     color: var(--color-soil);
+  }
+  /* W zainstalowanej aplikacji bez „gumowego” przeciągania całej strony. */
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior: none;
+    }
   }
   ::selection {
     background: var(--color-leaf-soft);
