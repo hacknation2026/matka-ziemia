@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @matka-ziemia/shared build && pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint --max-warnings 0",
+    "prepare": "git config core.hooksPath .githooks || true",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r test"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Formatuje prettierem pliki dodane do commita i dodaje je ponownie.
+# shortcut: re-stage'uje całe pliki, więc częściowy staging (git add -p) przepada; przejść na lint-staged, gdy zacznie to przeszkadzać.
+set -e
+git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r pnpm exec prettier --write --ignore-unknown --
+git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r git add --
