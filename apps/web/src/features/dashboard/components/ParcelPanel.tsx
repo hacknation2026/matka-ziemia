@@ -92,7 +92,7 @@ export default function ParcelPanel({
           )}
 
           <button type="submit" disabled={submitting} className="btn w-full">
-            {submitting ? "Przechodzę do mapy..." : "Analizuj działkę"}
+            {submitting ? "Pobieram działkę..." : "Analizuj działkę"}
           </button>
         </form>
       </div>

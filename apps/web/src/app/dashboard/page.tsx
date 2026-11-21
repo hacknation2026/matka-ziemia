@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Rail } from "@/features/dashboard";
-import { ParcelAnalysisPanel } from "@/features/parcel-analysis";
-import { PolandMap } from "@/features/maps";
+import { ParcelAnalysisWorkspace } from "@/features/parcel-analysis";
 import { MascotGuide } from "@/features/mascot";
 
 async function logout() {
@@ -20,11 +19,9 @@ export default async function DashboardPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
       <Rail logoutAction={logout} />
-      <ParcelAnalysisPanel email={data.claims.email} />
-      <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
-        <PolandMap />
+      <ParcelAnalysisWorkspace email={data.claims.email}>
         <MascotGuide />
-      </main>
+      </ParcelAnalysisWorkspace>
     </div>
   );
 }
