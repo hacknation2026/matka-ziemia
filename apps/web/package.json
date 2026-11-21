@@ -15,6 +15,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "leaflet": "catalog:",
     "next": "16.4.6",
+    "proj4": "catalog:",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hot-toast": "^2.6.1",
