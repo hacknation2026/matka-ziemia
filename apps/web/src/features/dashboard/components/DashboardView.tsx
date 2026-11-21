@@ -100,6 +100,26 @@ export default function DashboardView({
     }
   };
 
+  const remove = async (p: SavedParcel) => {
+    // raporty mają on delete cascade, więc znikają razem z działką
+    if (
+      !confirm(
+        `Usunąć działkę ${p.nazwa ?? p.dzialka_id} z Twoich działek? Jej raporty też zostaną usunięte.`,
+      )
+    )
+      return;
+    const { error } = await createClient()
+      .from("dzialki_uzytkownika")
+      .delete()
+      .eq("id", p.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Działka usunięta");
+    router.refresh();
+  };
+
   const open = panel !== null;
 
   return (
@@ -126,7 +146,11 @@ export default function DashboardView({
           />
         </div>
         <div className={panel === SAVED ? "h-full" : "hidden"}>
-          <SavedParcelsPanel parcels={parcels} onSelect={openSaved} />
+          <SavedParcelsPanel
+            parcels={parcels}
+            onSelect={openSaved}
+            onDelete={remove}
+          />
         </div>
       </div>
       <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
