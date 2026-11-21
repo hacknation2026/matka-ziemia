@@ -1,13 +1,10 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { FaFacebook } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { createClient } from "@/lib/supabase/client";
 
-type Provider = "google" | "facebook";
-
-async function signIn(provider: Provider) {
+async function signIn(provider: "google") {
   const { error } = await createClient().auth.signInWithOAuth({
     provider,
     options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -25,14 +22,6 @@ export default function OAuthButtons() {
       >
         <FcGoogle className="text-[18px]" aria-hidden />
         <span className="flex-1 text-center">Kontynuuj z Google</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => signIn("facebook")}
-        className="relative flex w-full items-center justify-center gap-2 rounded-md bg-[#1877F2] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#166FE5]"
-      >
-        <FaFacebook className="absolute left-3 h-5 w-5" aria-hidden />
-        Kontynuuj z Facebookiem
       </button>
     </div>
   );
