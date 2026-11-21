@@ -1,1 +1,144 @@
 @import "tailwindcss";
+
+/* Wygląd „Kropla”: jasne tło, białe panele, jeden zielony akcent. */
+@theme {
+  --color-leaf: #1f9d4c;
+  --color-leaf-2: #17803d;
+  --color-leaf-soft: #e6f4ea;
+  --color-water: #3ba7e0;
+  --color-soil: #1c1c21;
+  --color-rail: #f4f4f6;
+  --color-line: #e7e7ea;
+  --color-muted: #6e6e78;
+  --color-tile: #f3f3f6;
+  --color-night: #1a1d1a;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-hero: var(--font-baloo), var(--font-inter), ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background: #ffffff;
+    color: var(--color-soil);
+  }
+  ::selection {
+    background: var(--color-leaf-soft);
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-leaf);
+    padding: 0.8rem 1.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #fff;
+    box-shadow: 0 6px 16px -8px rgb(31 157 76 / 0.7);
+    transition:
+      background-color 0.15s,
+      transform 0.15s;
+  }
+  .btn:hover {
+    background: var(--color-leaf-2);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-line);
+    background: #fff;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-soil);
+    transition: background-color 0.15s;
+  }
+  .btn-ghost:hover {
+    background: var(--color-tile);
+  }
+  .input {
+    width: 100%;
+    border-radius: 0.9rem;
+    border: 1px solid var(--color-line);
+    background: #fff;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    color: var(--color-soil);
+    outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .input::placeholder {
+    color: #a3a3ad;
+  }
+  .input:focus {
+    border-color: var(--color-leaf);
+    box-shadow: 0 0 0 3px rgb(31 157 76 / 0.15);
+  }
+}
+
+/* Mapa Leaflet: ciemne tło pod kafelkami i spokojne przyciski +/−.
+   Selektory z `body`, bo leaflet.css ładuje się później. */
+body .leaflet-container {
+  background: var(--color-night);
+  font-family: var(--font-sans);
+}
+body .leaflet-bar {
+  border: 0;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+body .leaflet-bar a,
+body .leaflet-bar a:hover {
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  border-bottom-color: rgb(255 255 255 / 0.08);
+  background: #24282a;
+  color: #fff;
+}
+body .leaflet-bar a:hover {
+  background: #30353a;
+}
+body .leaflet-control-attribution {
+  border-top-left-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.85);
+}
+
+/* Karaoke w dymku Matki Ziemi */
+.karaoke span {
+  color: #a3b5a3;
+  transition: color 0.12s;
+}
+.karaoke span.said {
+  color: var(--color-soil);
+}
+.karaoke span.on {
+  color: var(--color-soil);
+  background: linear-gradient(transparent 62%, #cdebd6 62%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .karaoke span {
+    transition: none;
+  }
+}

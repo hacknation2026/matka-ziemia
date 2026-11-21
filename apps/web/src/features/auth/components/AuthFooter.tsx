@@ -8,12 +8,12 @@ type Props = {
 
 export default function AuthFooter({ text, linkText, href }: Props) {
   return (
-    <div className="mt-8 text-center">
-      <p className="text-sm text-gray-500">
+    <div className="mt-6 text-center">
+      <p className="text-sm text-muted">
         {text}{" "}
         <Link
           href={href}
-          className="font-medium text-black underline-offset-4 transition hover:underline"
+          className="font-semibold text-leaf underline-offset-4 transition hover:underline"
         >
           {linkText}
         </Link>

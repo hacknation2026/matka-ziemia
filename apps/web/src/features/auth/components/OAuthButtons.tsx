@@ -17,21 +17,29 @@ async function signIn(provider: Provider) {
 
 export default function OAuthButtons() {
   return (
-    <div className="flex flex-col gap-2 py-2">
+    <div className="flex flex-col gap-2.5 pt-5">
+      <div
+        className="mb-1 flex items-center gap-3 text-xs text-muted"
+        aria-hidden
+      >
+        <span className="h-px flex-1 bg-line" />
+        albo
+        <span className="h-px flex-1 bg-line" />
+      </div>
       <button
         type="button"
         onClick={() => signIn("google")}
-        className="mt-2 flex h-10 w-full items-center rounded border border-[#d1d5db] bg-white px-4 text-sm font-medium text-[#3c4043] hover:bg-[#f8f9fa]"
+        className="btn-ghost w-full"
       >
         <FcGoogle className="text-[18px]" aria-hidden />
-        <span className="flex-1 text-center">Kontynuuj z Google</span>
+        Kontynuuj z Google
       </button>
       <button
         type="button"
         onClick={() => signIn("facebook")}
-        className="relative flex w-full items-center justify-center gap-2 rounded-md bg-[#1877F2] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#166FE5]"
+        className="btn-ghost w-full"
       >
-        <FaFacebook className="absolute left-3 h-5 w-5" aria-hidden />
+        <FaFacebook className="h-[18px] w-[18px] text-[#1877F2]" aria-hidden />
         Kontynuuj z Facebookiem
       </button>
     </div>

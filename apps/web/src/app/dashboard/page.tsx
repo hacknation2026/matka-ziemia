@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { ParcelPanel, Rail } from "@/features/dashboard";
+import { PolandMap } from "@/features/maps";
+import { MascotGuide } from "@/features/mascot";
 
 async function logout() {
   "use server";
@@ -14,16 +17,13 @@ export default async function DashboardPage() {
   if (!data?.claims) redirect("/login");
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-gray-50 px-6">
-      <h1 className="text-4xl font-bold tracking-tight text-black">Panel</h1>
-      <p className="text-sm text-gray-500">
-        Zalogowano jako {data.claims.email}
-      </p>
-      <form action={logout}>
-        <button className="rounded-2xl bg-black px-6 py-3 text-sm font-medium text-white transition hover:opacity-90">
-          Wyloguj
-        </button>
-      </form>
+    <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
+      <Rail logoutAction={logout} />
+      <ParcelPanel email={data.claims.email} />
+      <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
+        <PolandMap />
+        <MascotGuide />
+      </main>
     </div>
   );
 }

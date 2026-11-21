@@ -10,14 +10,14 @@ export default function LoginPage() {
   return (
     <AuthCard>
       <AuthHeader
-        title="Witaj ponownie"
-        subtitle="Zaloguj się, aby kontynuować!"
+        title="Zaloguj się"
+        subtitle="Witaj ponownie w swoim gospodarstwie."
       />
       <LoginForm />
       <OAuthButtons />
       <AuthFooter
         text="Nie masz konta?"
-        linkText="Zarejestruj się"
+        linkText="Załóż je za darmo"
         href="/register"
       />
     </AuthCard>
