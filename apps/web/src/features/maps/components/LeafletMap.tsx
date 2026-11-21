@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DomEvent,
   latLngBounds,
@@ -25,6 +25,8 @@ const INITIAL_BOUNDS = latLngBounds([49.0, 14.1], [54.9, 24.2]);
 type Props = {
   parcel?: ParcelPositions;
   className?: string;
+  /** Zwraca wysokość (px) zasłoniętego dołu mapy, pomijaną przy przybliżaniu do działki. */
+  fitPaddingBottom?: () => number;
 };
 
 type InternalTileLayer = LeafletTileLayer & {
@@ -32,12 +34,39 @@ type InternalTileLayer = LeafletTileLayer & {
   _update: () => void;
 };
 
-// Przybliża mapę do działki po każdej jej zmianie.
-function FitParcel({ parcel }: { parcel: ParcelPositions }) {
+// Przybliża mapę do działki po każdej jej zmianie. `getPaddingBottom` zwraca (w chwili
+// przybliżania) wysokość w px zasłoniętego dołu mapy (arkusz z formularzem na telefonie),
+// żeby działka wylądowała nad nim. Funkcja z refa: samo zwinięcie arkusza nie przesuwa mapy.
+function FitParcel({
+  parcel,
+  getPaddingBottom,
+}: {
+  parcel: ParcelPositions;
+  getPaddingBottom?: () => number;
+}) {
+  const map = useMap();
+  const paddingRef = useRef(getPaddingBottom);
+  useEffect(() => {
+    paddingRef.current = getPaddingBottom;
+  }, [getPaddingBottom]);
+  useEffect(() => {
+    map.fitBounds(latLngBounds(parcel.flat(2)), {
+      paddingBottomRight: [0, paddingRef.current?.() ?? 0],
+    });
+  }, [map, parcel]);
+  return null;
+}
+
+// Leaflet sam wykrywa tylko zmianę rozmiaru okna. Kontener mapy zmienia się też
+// przy zwijaniu panelu i na telefonie (mapa nad formularzem albo na cały ekran),
+// więc po każdej zmianie przeliczamy rozmiar (to wywołuje też "resize" dla LimitZoomOut).
+function InvalidateOnResize() {
   const map = useMap();
   useEffect(() => {
-    map.fitBounds(latLngBounds(parcel.flat(2)));
-  }, [map, parcel]);
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
 
@@ -59,6 +88,43 @@ function LimitZoomOut({ bounds }: { bounds: LatLngBounds }) {
     };
   }, [map, bounds]);
   return null;
+}
+
+// Esri wymaga widocznego przypisania źródła zdjęć, więc go nie usuwamy, tylko zwijamy
+// do małego „©” w lewym dolnym rogu (prawy zajmuje Matka Ziemia); tekst po kliknięciu.
+const ATTRIBUTION =
+  "Zdjęcia © Esri — źródło: Esri, Maxar, Earthstar Geographics i GIS User Community";
+
+function CompactAttribution() {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Blokuje przenikanie kliknięć i scrolla pod spód do samej mapy.
+  useEffect(() => {
+    if (!containerRef.current) return;
+    DomEvent.disableClickPropagation(containerRef.current);
+    DomEvent.disableScrollPropagation(containerRef.current);
+  }, []);
+
+  // leaflet-bottom: ta sama pozycja co wbudowane kontrolki, więc działa też podnoszenie
+  // dolnych kontrolek nad arkusz na telefonie (DashboardView).
+  return (
+    <div ref={containerRef} className="leaflet-bottom leaflet-left">
+      <div className="leaflet-control flex max-w-[calc(100vw-1.5rem)] items-center gap-1.5 rounded-full bg-white/85 p-0.5 text-[11px] text-soil shadow-sm">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? "Ukryj źródło mapy" : "Pokaż źródło mapy"}
+          title="Źródło mapy"
+          className="grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold transition hover:bg-rail"
+        >
+          ©
+        </button>
+        {open && <span className="pr-2.5 leading-snug">{ATTRIBUTION}</span>}
+      </div>
+    </div>
+  );
 }
 
 // Przycisk przywracający widok początkowy.
@@ -136,7 +202,6 @@ function BufferedTileLayer({ bufferTiles = 2 }: { bufferTiles?: number }) {
       maxZoom={21}
       keepBuffer={bufferTiles + 4}
       updateWhenIdle={false}
-      attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
     />
   );
 }
@@ -144,6 +209,7 @@ function BufferedTileLayer({ bufferTiles = 2 }: { bufferTiles?: number }) {
 export default function LeafletMap({
   parcel,
   className = "h-screen w-full",
+  fitPaddingBottom,
 }: Props) {
   return (
     <MapContainer
@@ -151,15 +217,18 @@ export default function LeafletMap({
       maxBounds={INITIAL_BOUNDS}
       maxBoundsViscosity={1}
       maxZoom={21}
+      attributionControl={false}
       className={className}
     >
       <BufferedTileLayer bufferTiles={2} />
+      <InvalidateOnResize />
       <LimitZoomOut bounds={INITIAL_BOUNDS} />
       <ResetViewButton bounds={INITIAL_BOUNDS} />
+      <CompactAttribution />
       {parcel && (
         <>
           <Polygon positions={parcel} />
-          <FitParcel parcel={parcel} />
+          <FitParcel parcel={parcel} getPaddingBottom={fitPaddingBottom} />
         </>
       )}
     </MapContainer>

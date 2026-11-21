@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
 import {
+  AppBar,
   Rail,
   SavedParcelsPanel,
   type SavedParcel,
@@ -17,6 +18,7 @@ const SEARCH = "Mapa";
 const SAVED = "Moje działki";
 
 type Props = {
+  name?: string;
   email?: string;
   logoutAction: () => Promise<void>;
   parcels: SavedParcel[];
@@ -39,16 +41,70 @@ async function fetchGeometry(id: string): Promise<string> {
 }
 
 export default function DashboardView({
+  name,
   email,
   logoutAction,
   parcels,
   initialPanel,
 }: Props) {
   const router = useRouter();
-  const [panel, setPanel] = useState<string | null>(initialPanel);
+  // Wybrana sekcja („Mapa” albo „Moje działki”) i to, czy jej panel jest rozwinięty.
+  const [section, setSection] = useState(initialPanel);
+  const [open, setOpen] = useState(true);
   const [parcelId, setParcelId] = useState("");
   const [parcel, setParcel] = useState<ParcelPositions>();
   const [busy, setBusy] = useState(false);
+  // Matka Ziemia wita po wejściu; „Pomocnik” w menu ją chowa i pokazuje.
+  const [helperOpen, setHelperOpen] = useState(true);
+  // Ile pikseli mapy zasłania od dołu arkusz i jego pasek ze strzałką
+  // (tylko na telefonie; na desktopie 0).
+  const [sheetCover, setSheetCover] = useState(0);
+  const [sheetHeaderH, setSheetHeaderH] = useState(0);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetHeaderRef = useRef<HTMLButtonElement>(null);
+  const sheetContentRef = useRef<HTMLDivElement>(null);
+  const sheetBodyId = useId();
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    const header = sheetHeaderRef.current;
+    if (!sheet || !header) return;
+    const mobile = window.matchMedia("(width < 48rem)"); // = max-md w Tailwindzie
+    const update = () => {
+      setSheetCover(mobile.matches ? sheet.offsetHeight : 0);
+      setSheetHeaderH(mobile.matches ? header.offsetHeight : 0);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(sheet);
+    observer.observe(header);
+    mobile.addEventListener("change", update);
+    return () => {
+      observer.disconnect();
+      mobile.removeEventListener("change", update);
+    };
+  }, []);
+
+  // Docelowa wysokość arkusza w chwili przybliżania do działki (telefon). Mierzona z DOM,
+  // a nie ze stanu: po wyborze działki z listy arkusz właśnie przełącza się na wyższy formularz.
+  const sheetCoverNow = () => {
+    const sheet = sheetRef.current;
+    const header = sheetHeaderRef.current;
+    const content = sheetContentRef.current;
+    if (!sheet || !header || !content) return 0;
+    if (!window.matchMedia("(width < 48rem)").matches) return 0;
+    if (!open) return header.offsetHeight;
+    const area = sheet.parentElement?.clientHeight ?? Infinity;
+    return Math.min(header.offsetHeight + content.scrollHeight, area); // arkusz ma max-h-full
+  };
+
+  // Kliknięcie aktywnej sekcji zwija/rozwija jej panel, innej — przełącza i rozwija.
+  const selectSection = (label: string) => {
+    if (label === section) setOpen((o) => !o);
+    else {
+      setSection(label);
+      setOpen(true);
+    }
+  };
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -89,7 +145,8 @@ export default function DashboardView({
   // Działa jak wyszukiwanie, ale obrys bierze z bazy zamiast z ULDK.
   const openSaved = (p: SavedParcel) => {
     setParcelId(p.dzialka_id);
-    setPanel(SEARCH);
+    setSection(SEARCH);
+    setOpen(true);
     try {
       setParcel(parseParcel(JSON.stringify(p.dzialki?.geometria)));
     } catch {
@@ -117,43 +174,130 @@ export default function DashboardView({
     router.refresh();
   };
 
-  const open = panel !== null;
+  const account = { name, email, logoutAction };
+  const title = section === SAVED ? "Moje działki" : "Sprawdź działkę";
 
   return (
-    <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
-      <Rail
-        logoutAction={logoutAction}
-        current={panel ?? undefined}
-        onToggle={(label) => setPanel((p) => (p === label ? null : label))}
+    <div className="flex h-dvh flex-col overflow-hidden bg-white md:flex-row">
+      <AppBar
+        title={title}
+        subtitle={
+          section === SAVED
+            ? "Kliknij działkę, żeby pokazać ją na mapie"
+            : "Ocena wody i rekomendacje"
+        }
+        {...account}
       />
-      {/* oba panele zostają zamontowane, żeby nie gubić wpisanych danych */}
-      <div
-        className={`shrink-0 overflow-hidden transition-[width] duration-300 ${
-          open ? "md:w-[360px]" : "hidden md:block md:w-0"
-        }`}
-      >
-        <div className={panel === SAVED ? "hidden" : "h-full"}>
-          <ParcelAnalysisPanel
-            email={email}
-            parcelId={parcelId}
-            onParcelIdChange={setParcelId}
-            busy={busy}
-            onSave={save}
-            onParcel={setParcel}
-          />
+      <Rail
+        {...account}
+        current={open ? section : undefined}
+        onToggle={selectSection}
+        helperOpen={helperOpen}
+        onHelperToggle={() => setHelperOpen((o) => !o)}
+      />
+      {/* Obszar między paskami. Matka Ziemia stoi w jego prawym dolnym rogu:
+          na telefonie nad paskiem zakładek, na desktopie w rogu mapy. */}
+      <div className="relative flex min-h-0 flex-1">
+        {/* Nic tu się nie przewija. Telefon: mapa na cały obszar, a na niej od dołu
+            arkusz sekcji, który zwija się strzałką bez zmiany rozmiaru mapy.
+            Desktop: panel boczny (zwijany do zera) i mapa obok. */}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+          <div
+            ref={sheetRef}
+            className={`overflow-hidden bg-white max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:flex max-md:max-h-full max-md:flex-col max-md:rounded-t-[24px] max-md:shadow-[0_-10px_30px_-20px_rgb(0_0_0/0.35)] md:shrink-0 md:transition-[width] md:duration-300 ${
+              open ? "md:w-[360px]" : "md:w-0"
+            }`}
+          >
+            <button
+              ref={sheetHeaderRef}
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls={sheetBodyId}
+              className="flex w-full shrink-0 flex-col items-center px-[18px] pt-2.5 pb-3 md:hidden"
+            >
+              <span
+                aria-hidden="true"
+                className="h-[5px] w-10 rounded-full bg-[#d9ddd8]"
+              />
+              <span className="mt-2 flex w-full items-center justify-between gap-3">
+                <span className="text-[15px] font-bold tracking-tight">
+                  {title}
+                </span>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rail text-soil">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className={`transition-transform duration-300 ${open ? "" : "rotate-180"}`}
+                  >
+                    {/* strzałka w dół = zwiń; po zwinięciu obrócona w górę = rozwiń */}
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </span>
+              <span className="sr-only">
+                {open ? "Zwiń panel" : "Rozwiń panel"}
+              </span>
+            </button>
+            {/* zwijanie wysokości przez grid-template-rows 1fr → 0fr (płynnie, bez mierzenia) */}
+            <div
+              id={sheetBodyId}
+              inert={!open}
+              className={`grid min-h-0 transition-[grid-template-rows] duration-300 md:h-full md:grid-rows-[1fr] ${
+                open ? "max-md:grid-rows-[1fr]" : "max-md:grid-rows-[0fr]"
+              }`}
+            >
+              <div
+                ref={sheetContentRef}
+                className="min-h-0 overflow-hidden md:h-full"
+              >
+                {/* oba panele zostają zamontowane, żeby nie gubić wpisanych danych */}
+                <div className={section === SAVED ? "hidden" : "md:h-full"}>
+                  <ParcelAnalysisPanel
+                    parcelId={parcelId}
+                    onParcelIdChange={setParcelId}
+                    busy={busy}
+                    onSave={save}
+                    onParcel={setParcel}
+                  />
+                </div>
+                <div className={section === SAVED ? "md:h-full" : "hidden"}>
+                  <SavedParcelsPanel
+                    parcels={parcels}
+                    onSelect={openSaved}
+                    onDelete={remove}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          {/* isolate: warstwy Leafleta (z-index do 1000) nie wychodzą ponad arkusz i menu;
+              dolne kontrolki (atrybucja) stoją nad arkuszem — z „!”, bo leaflet.css jest poza warstwami Tailwinda */}
+          <main
+            style={
+              { "--sheet-cover": `${sheetCover}px` } as React.CSSProperties
+            }
+            className="relative isolate min-h-0 flex-1 overflow-hidden bg-night [&_.leaflet-container]:h-full! max-md:[&_.leaflet-bottom]:bottom-(--sheet-cover)!"
+          >
+            <PolandMap parcel={parcel} fitPaddingBottom={sheetCoverNow} />
+          </main>
         </div>
-        <div className={panel === SAVED ? "h-full" : "hidden"}>
-          <SavedParcelsPanel
-            parcels={parcels}
-            onSelect={openSaved}
-            onDelete={remove}
-          />
+        {/* Przy zwiniętym arkuszu (telefon) Matka Ziemia stoi nad jego paskiem,
+            żeby nie zasłaniać strzałki rozwijania. */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 transition-[bottom] duration-300"
+          style={{ bottom: open ? 0 : sheetHeaderH }}
+        >
+          <MascotGuide open={helperOpen} onOpenChange={setHelperOpen} />
         </div>
       </div>
-      <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
-        <PolandMap parcel={parcel} />
-        <MascotGuide />
-      </main>
     </div>
   );
 }

@@ -21,7 +21,8 @@ export default function SavedParcelsPanel({
 }: Props) {
   return (
     <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
-      <header className="border-b border-line px-5 pt-5 pb-3">
+      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
+      <header className="border-b border-line px-5 pt-5 pb-3 max-md:hidden">
         <h1 className="text-lg leading-tight font-semibold tracking-tight">
           Moje działki
         </h1>
@@ -30,7 +31,7 @@ export default function SavedParcelsPanel({
         </p>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="flex-1 p-5 max-md:px-[18px] max-md:pt-0 md:overflow-y-auto">
         {parcels.length === 0 ? (
           <p className="rounded-[20px] bg-tile p-4 text-sm text-muted">
             Nie masz jeszcze zapisanych działek. Wpisz numer działki i kliknij
@@ -41,7 +42,9 @@ export default function SavedParcelsPanel({
             <p className="mb-2.5 text-xs font-bold tracking-[0.06em] text-muted uppercase">
               Zapisane · {parcels.length}
             </p>
-            <ul className="flex flex-col gap-2">
+            {/* shortcut: na telefonie przy bardzo długiej liście przewija się sama lista (arkusz nie);
+              jeśli to przeszkadza — paginacja albo „pokaż więcej” */}
+            <ul className="flex flex-col gap-2 max-md:max-h-[45dvh] max-md:overflow-y-auto">
               {parcels.map((p) => (
                 <li
                   key={p.id}

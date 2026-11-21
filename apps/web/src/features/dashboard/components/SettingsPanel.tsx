@@ -47,7 +47,8 @@ export default function SettingsPanel({ email, username, hasPassword }: Props) {
 
   return (
     <section className="flex flex-1 flex-col overflow-y-auto">
-      <header className="border-b border-line px-5 pt-5 pb-3">
+      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
+      <header className="border-b border-line px-5 pt-5 pb-3 max-md:hidden">
         <h1 className="text-lg leading-tight font-semibold tracking-tight">
           Ustawienia
         </h1>

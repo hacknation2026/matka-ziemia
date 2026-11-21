@@ -5,7 +5,6 @@ import { CROPS } from "../lib/crops";
 // Formularz z zadania (pkt 3.3): numer działki, uprawa i data analizy.
 // Sam widok: obsługę wysyłki podłącza zespół przez `onSubmit`.
 type Props = {
-  email?: string;
   /** Numer działki — kontrolowany z zewnątrz, żeby „Moje działki” mogły go wpisać. */
   parcelId?: string;
   onParcelIdChange?: (id: string) => void;
@@ -18,7 +17,6 @@ type Props = {
 };
 
 export default function ParcelPanel({
-  email,
   parcelId,
   onParcelIdChange,
   busy,
@@ -32,7 +30,8 @@ export default function ParcelPanel({
 
   return (
     <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
-      <header className="border-b border-line px-5 pt-5 pb-3">
+      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
+      <header className="border-b border-line px-5 pt-5 pb-3 max-md:hidden">
         <h1 className="text-lg leading-tight font-semibold tracking-tight">
           Sprawdź działkę
         </h1>
@@ -41,7 +40,7 @@ export default function ParcelPanel({
         </p>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="flex-1 p-5 max-md:px-[18px] max-md:pt-0 md:overflow-y-auto">
         <form
           onSubmit={onSubmit ?? ((e) => e.preventDefault())}
           className="flex flex-col gap-4 rounded-[20px] bg-tile p-4"
@@ -143,12 +142,6 @@ export default function ParcelPanel({
           </button>
         </form>
       </div>
-
-      {email && (
-        <footer className="border-t border-line px-6 py-3 text-xs text-muted">
-          Zalogowano jako {email}
-        </footer>
-      )}
     </aside>
   );
 }

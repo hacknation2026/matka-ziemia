@@ -126,10 +126,6 @@ body .leaflet-bar a:hover {
 body .leaflet-bar a:hover {
   background: var(--color-rail);
 }
-body .leaflet-control-attribution {
-  border-top-left-radius: 0.5rem;
-  background: rgb(255 255 255 / 0.85);
-}
 
 /* Karaoke w dymku Matki Ziemi */
 .karaoke span {

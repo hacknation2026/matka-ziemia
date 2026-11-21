@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { type SavedParcel } from "@/features/dashboard";
+import { displayName, type SavedParcel } from "@/features/dashboard";
 import { logout } from "./actions";
 import DashboardView from "./DashboardView";
 
@@ -26,6 +26,7 @@ export default async function DashboardPage({
 
   return (
     <DashboardView
+      name={displayName(data.claims.user_metadata)}
       email={data.claims.email}
       logoutAction={logout}
       parcels={parcels}
