@@ -31,14 +31,6 @@ export default function OAuthButtons() {
         <FcGoogle className="text-[18px]" aria-hidden />
         Kontynuuj z Google
       </button>
-      <button
-        type="button"
-        onClick={() => signIn("facebook")}
-        className="btn-ghost w-full"
-      >
-        <FaFacebook className="h-[18px] w-[18px] text-[#1877F2]" aria-hidden />
-        Kontynuuj z Facebookiem
-      </button>
     </div>
   );
 }

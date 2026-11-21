@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MotherEarth from "./MotherEarth";
 
 const HELLO =
@@ -32,7 +32,7 @@ type Props = { text?: string };
 
 // Matka Ziemia w rogu mapy: dymek z napisami i opcjonalnym głosem.
 export default function MascotGuide({ text = HELLO }: Props) {
-  const words = useRef<Word[]>(toWords(text));
+  const words = useMemo(() => toWords(text), [text]);
   const [active, setActive] = useState(-1);
   const [talking, setTalking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -50,7 +50,7 @@ export default function MascotGuide({ text = HELLO }: Props) {
 
   // Napisy bez głosu: słowa podświetlają się w swoim tempie.
   const playSilent = useCallback(() => {
-    const list = words.current;
+    const list = words;
     const total = list.at(-1) ? list.at(-1)!.t0 + list.at(-1)!.dur : 0;
     const t0 = performance.now();
     setTalking(true);
@@ -71,7 +71,7 @@ export default function MascotGuide({ text = HELLO }: Props) {
       raf.current = requestAnimationFrame(step);
     };
     raf.current = requestAnimationFrame(step);
-  }, []);
+  }, [words]);
 
   const say = useCallback(
     (withVoice: boolean) => {
@@ -93,7 +93,7 @@ export default function MascotGuide({ text = HELLO }: Props) {
       u.onboundary = (e) => {
         if (e.name && e.name !== "word") return;
         let k = 0;
-        words.current.forEach((w, i) => {
+        words.forEach((w, i) => {
           if (w.start <= e.charIndex) k = i;
         });
         setActive(k);
@@ -102,24 +102,23 @@ export default function MascotGuide({ text = HELLO }: Props) {
         mouthTimer = window.setTimeout(() => setSpeaking(false), 260);
       };
       u.onend = () => {
-        setActive(words.current.length);
+        setActive(words.length);
         setTalking(false);
         setSpeaking(false);
       };
       u.onerror = () => playSilent();
       speechSynthesis.speak(u);
     },
-    [playSilent, stop, text],
+    [playSilent, stop, text, words],
   );
 
   useEffect(() => {
-    words.current = toWords(text);
     const t = setTimeout(() => say(false), 500);
     return () => {
       clearTimeout(t);
       stop();
     };
-  }, [text, say, stop]);
+  }, [say, stop]);
 
   const toggleVoice = () => {
     const next = !voiceOn;
@@ -141,7 +140,7 @@ export default function MascotGuide({ text = HELLO }: Props) {
       >
         <p className="text-xs font-semibold text-leaf">Matka Ziemia</p>
         <p className="karaoke mt-2 text-[15px] leading-snug font-medium">
-          {words.current.map((w, k) => (
+          {words.map((w, k) => (
             <span
               key={k}
               className={k === active ? "on" : k < active ? "said" : ""}

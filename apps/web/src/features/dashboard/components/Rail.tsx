@@ -1,5 +1,3 @@
-import { GlobeIcon } from "@/features/brand";
-
 type Props = {
   /** Akcja wylogowania z app/dashboard (server action). */
   logoutAction: () => Promise<void>;
