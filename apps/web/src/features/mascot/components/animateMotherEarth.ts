@@ -459,7 +459,7 @@ export function animateMotherEarth(svg: SVGSVGElement, mouth: MouthState) {
       "transform",
       `translate(${(300 + Math.cos(oa) * 175).toFixed(1)} ${(560 + Math.sin(oa * 2) * 14 - 40).toFixed(1)}) scale(${(0.85 + Math.sin(oa) * 0.15).toFixed(3)})`,
     );
-    drop.style.opacity = Math.sin(oa) < -0.2 ? "0.55" : "1";
+    drop.style.opacity = Math.sin(oa) < -0.2 ? "0.0" : "1";
 
     // lekki gest ręką podczas mówienia
     const armT = talking
