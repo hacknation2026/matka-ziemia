@@ -6,7 +6,8 @@ import {
   LAYERS,
   type ParcelLayers,
 } from "@/features/parcel/ParcelMap";
-import { parseParcel, type ParcelPositions } from "../lib/parcel";
+import type { ParcelPositions } from "../lib/parcel";
+import { parcelErrorMessage, requestParcel } from "../lib/requestParcel";
 import PolandMap from "./PolandMap";
 
 // Mapa z polem na identyfikator działki; obrys pobiera z /apidzialki.
@@ -16,17 +17,6 @@ type Props = {
   crop?: string;
   analysisDate?: string;
 };
-
-async function requestParcel(id: string, signal: AbortSignal) {
-  const res = await fetch(`/apidzialki?id=${encodeURIComponent(id)}`, {
-    signal,
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error(body?.error ?? "Nie udało się pobrać działki.");
-  }
-  return parseParcel(await res.text());
-}
 
 export default function ParcelMap({ initialId, crop, analysisDate }: Props) {
   const [parcel, setParcel] = useState<ParcelPositions>();
@@ -46,13 +36,7 @@ export default function ParcelMap({ initialId, crop, analysisDate }: Props) {
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setError(
-          err instanceof TypeError
-            ? "Problem z połączeniem. Spróbuj ponownie."
-            : err instanceof Error
-              ? err.message
-              : "Nie udało się pobrać działki.",
-        );
+        setError(parcelErrorMessage(err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

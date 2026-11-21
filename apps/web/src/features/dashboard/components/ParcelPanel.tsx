@@ -137,7 +137,7 @@ export default function ParcelPanel({
             disabled={submitting || busy}
             className="btn w-full"
           >
-            {submitting ? "Przechodzę do mapy..." : "Analizuj działkę"}
+            {submitting ? "Pobieram działkę..." : "Analizuj działkę"}
           </button>
         </form>
       </div>

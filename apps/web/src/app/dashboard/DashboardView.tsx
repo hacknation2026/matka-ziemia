@@ -139,6 +139,7 @@ export default function DashboardView({
             onParcelIdChange={setParcelId}
             busy={busy}
             onSave={save}
+            onParcel={setParcel}
           />
         </div>
         <div className={panel === SAVED ? "h-full" : "hidden"}>
