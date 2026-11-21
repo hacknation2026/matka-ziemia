@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  fetchParcelLayers,
+  LAYERS,
+  type ParcelLayers,
+} from "@/features/parcel/ParcelMap";
 import { parseParcel, type ParcelPositions } from "../lib/parcel";
 import PolandMap from "./PolandMap";
 
@@ -9,6 +14,28 @@ export default function ParcelMap() {
   const [parcel, setParcel] = useState<ParcelPositions>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Warstwy zapamiętujemy razem z działką, dla której je pobrano – dzięki temu
+  // stan „ładowania” wyliczamy, zamiast ustawiać go synchronicznie w efekcie.
+  const [loaded, setLoaded] = useState<{
+    parcel: ParcelPositions;
+    layers?: ParcelLayers;
+  }>();
+  const layersLoading = !!parcel && loaded?.parcel !== parcel;
+  const layers = layersLoading ? undefined : loaded?.layers;
+
+  // Za każdym razem, gdy rysowany jest nowy obrys działki, pobieramy dla niej
+  // warstwy (meteo, satelita, gleba, teren). Poprzednie zapytania są anulowane.
+  useEffect(() => {
+    if (!parcel) return;
+    const controller = new AbortController();
+    fetchParcelLayers(parcel, controller.signal)
+      .then((layers) => setLoaded({ parcel, layers }))
+      .catch(() => {
+        // anulowane – nowa działka; przy innym błędzie kończymy ładowanie
+        if (!controller.signal.aborted) setLoaded({ parcel });
+      });
+    return () => controller.abort();
+  }, [parcel]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -55,6 +82,15 @@ export default function ParcelMap() {
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
+          </p>
+        )}
+        {parcel && (
+          <p className="text-sm text-gray-600">
+            {layersLoading
+              ? "Pobieram dane warstw..."
+              : LAYERS.map(
+                  (l) => `${l}: ${layers?.[l]?.error ? "błąd" : "ok"}`,
+                ).join(" · ")}
           </p>
         )}
       </form>
