@@ -15,6 +15,7 @@ const ITEMS = [
   },
   {
     label: "Moje działki",
+    href: "/dashboard/dzialki",
     icon: (
       <>
         <rect x="3" y="3" width="8" height="8" rx="2" />
