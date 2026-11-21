@@ -6,6 +6,7 @@ import {
   LAYERS,
   type ParcelLayers,
 } from "@/features/parcel/ParcelMap";
+import { formatDatePl } from "@/lib/formatDate";
 import type { ParcelPositions } from "../lib/parcel";
 import { parcelErrorMessage, requestParcel } from "../lib/requestParcel";
 import PolandMap from "./PolandMap";
@@ -113,7 +114,7 @@ export default function ParcelMap({ initialId, crop, analysisDate }: Props) {
           <p className="text-sm text-gray-600">
             {[
               crop && `Uprawa: ${crop}`,
-              analysisDate && `Data analizy: ${analysisDate}`,
+              analysisDate && `Data analizy: ${formatDatePl(analysisDate)}`,
             ]
               .filter(Boolean)
               .join(" · ")}
