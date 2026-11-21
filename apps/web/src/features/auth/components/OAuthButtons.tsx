@@ -14,9 +14,9 @@ async function signIn(provider: "google") {
 
 export default function OAuthButtons() {
   return (
-    <div className="flex flex-col gap-2.5 pt-5">
+    <div className="flex flex-col gap-3 pt-4 pb-6 lg:pt-6 lg:pb-0">
       <div
-        className="mb-1 flex items-center gap-3 text-xs text-muted"
+        className="flex items-center gap-3 text-[12.5px] text-muted"
         aria-hidden
       >
         <span className="h-px flex-1 bg-line" />
@@ -26,10 +26,11 @@ export default function OAuthButtons() {
       <button
         type="button"
         onClick={() => signIn("google")}
+        aria-label="Kontynuuj z Google"
         className="btn-ghost w-full"
       >
-        <FcGoogle className="text-[18px]" aria-hidden />
-        Kontynuuj z Google
+        <FcGoogle className="text-[20px]" aria-hidden />
+        Google
       </button>
     </div>
   );

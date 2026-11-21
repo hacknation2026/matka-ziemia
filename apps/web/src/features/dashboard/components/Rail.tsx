@@ -55,11 +55,17 @@ const ITEMS = [
   },
 ];
 
-// Wąskie menu z ikonami po lewej stronie panelu.
+// Pozycja menu jak w pasku zakładek aplikacji mobilnej: ikona w „pigułce” + podpis.
+const TAB =
+  "group flex flex-1 flex-col items-center gap-[3px] text-[11px] leading-tight font-semibold text-[#7c847d] transition hover:text-soil md:flex-none aria-[current=page]:text-leaf";
+const PILL =
+  "grid h-[30px] w-[50px] place-items-center rounded-[15px] transition group-hover:bg-white group-aria-[current=page]:bg-leaf-soft";
+
+// Menu: na telefonie pasek zakładek na dole ekranu, od md wąska kolumna po lewej.
 export default function Rail({ logoutAction, current, onToggle }: Props) {
   return (
-    <nav className="flex shrink-0 items-center gap-2 border-line bg-rail px-3 py-2 md:w-[72px] md:flex-col md:border-r md:px-0 md:py-4">
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-leaf text-white md:mb-4">
+    <nav className="sticky bottom-0 z-[1100] order-last flex shrink-0 items-start border-t border-line bg-rail px-1.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:order-none md:w-[84px] md:flex-col md:items-center md:gap-3 md:border-t-0 md:border-r md:px-0 md:py-4">
+      <span className="mb-3 hidden h-10 w-10 place-items-center rounded-xl bg-leaf text-white md:grid">
         <svg
           width="24"
           height="24"
@@ -77,27 +83,28 @@ export default function Rail({ logoutAction, current, onToggle }: Props) {
       {ITEMS.map((item) => {
         const active = item.label === current;
         const props = {
-          title: item.label,
-          "aria-label": item.label,
           "aria-current": active ? ("page" as const) : undefined,
-          className: `grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
-            active ? "bg-[#e6e6ea] text-soil" : ""
-          } ${item.bottom ? "ml-auto md:mt-auto md:ml-0" : ""}`,
+          className: `${TAB} ${item.bottom ? "md:mt-auto" : ""}`,
         };
         const icon = (
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {item.icon}
-          </svg>
+          <>
+            <span className={PILL}>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {item.icon}
+              </svg>
+            </span>
+            {item.label}
+          </>
         );
         if (item.panel && onToggle) {
           return (
@@ -123,25 +130,24 @@ export default function Rail({ logoutAction, current, onToggle }: Props) {
           </button>
         );
       })}
-      <form action={logoutAction}>
-        <button
-          title="Wyloguj"
-          aria-label="Wyloguj"
-          className="grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil"
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />
-          </svg>
+      <form action={logoutAction} className="flex flex-1 md:flex-none">
+        <button className={TAB}>
+          <span className={PILL}>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />
+            </svg>
+          </span>
+          Wyloguj
         </button>
       </form>
     </nav>

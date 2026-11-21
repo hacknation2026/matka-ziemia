@@ -32,17 +32,19 @@ export default function ParcelPanel({
 
   return (
     <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
-      <header className="border-b border-line px-6 pt-5 pb-4">
-        <h1 className="text-[22px] font-semibold tracking-tight">
+      <header className="border-b border-line px-5 pt-5 pb-3">
+        <h1 className="text-lg leading-tight font-semibold tracking-tight">
           Sprawdź działkę
         </h1>
-        <p className="mt-0.5 text-sm text-muted">Ocena wody i rekomendacje</p>
+        <p className="mt-px text-[12.5px] text-muted">
+          Ocena wody i rekomendacje
+        </p>
       </header>
 
       <div className="flex-1 overflow-y-auto p-5">
         <form
           onSubmit={onSubmit ?? ((e) => e.preventDefault())}
-          className="flex flex-col gap-5 rounded-2xl bg-tile p-5"
+          className="flex flex-col gap-4 rounded-[20px] bg-tile p-4"
         >
           <div className="flex flex-col gap-2">
             <label htmlFor="parcelId" className="text-sm font-semibold">
@@ -69,7 +71,7 @@ export default function ParcelPanel({
                     const input = e.currentTarget.form?.parcelId;
                     if (input?.reportValidity()) onSave(input.value.trim());
                   }}
-                  className="grid w-12 shrink-0 place-items-center rounded-[0.9rem] border border-line bg-white text-soil transition hover:bg-rail disabled:opacity-50"
+                  className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-[14px] border border-field bg-white text-soil transition hover:border-leaf hover:text-leaf disabled:opacity-50"
                 >
                   <svg
                     width="20"
@@ -87,7 +89,7 @@ export default function ParcelPanel({
                 </button>
               )}
             </div>
-            <p className="text-xs leading-relaxed text-muted">
+            <p className="text-[12.5px] leading-snug text-muted">
               Pełny identyfikator albo obręb i numer działki.
             </p>
           </div>
@@ -121,13 +123,13 @@ export default function ParcelPanel({
               max={today}
               className="input"
             />
-            <p className="text-xs text-muted">
+            <p className="text-[12.5px] text-muted">
               Dzisiaj albo dowolny dzień z ostatnich 10 lat.
             </p>
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm font-medium text-[#c8452e]">
               {error}
             </p>
           )}
