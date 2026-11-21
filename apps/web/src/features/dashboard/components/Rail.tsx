@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import AccountMenu, { type AccountProps } from "./AccountMenu";
 import AppMark from "./AppMark";
 
@@ -81,6 +81,23 @@ const TAB =
 const PILL =
   "grid h-[30px] w-[50px] place-items-center rounded-[15px] transition group-hover:bg-white group-aria-[current=page]:bg-leaf-soft group-aria-pressed:bg-leaf-soft";
 
+// Pigułka pulsuje na klikniętej zakładce, dopóki trwa przejście na jej stronę.
+function Pill({ children }: { children: React.ReactNode }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      className={`${PILL} ${pending ? "bg-leaf-soft motion-safe:animate-pulse" : ""}`}
+    >
+      {children}
+      {pending && (
+        <span role="status" className="sr-only">
+          Ładowanie
+        </span>
+      )}
+    </span>
+  );
+}
+
 // Menu: na telefonie pasek zakładek na dole ekranu, od md wąska kolumna po lewej
 // z awatarem (menu konta) na dole. Na telefonie awatar jest w górnym pasku (AppBar).
 export default function Rail({
@@ -96,7 +113,7 @@ export default function Rail({
       {ITEMS.map((item) => {
         const content = (
           <>
-            <span className={PILL}>
+            <Pill>
               <svg
                 width="20"
                 height="20"
@@ -110,7 +127,7 @@ export default function Rail({
               >
                 {item.icon}
               </svg>
-            </span>
+            </Pill>
             {item.short ? (
               <>
                 <span className="md:hidden">{item.short}</span>
