@@ -36,6 +36,8 @@ const ITEMS = [
   },
   {
     label: "Ustawienia",
+    // przypięte na dole, tuż nad wylogowaniem
+    bottom: true,
     href: "/dashboard/settings",
     icon: (
       <>
@@ -73,7 +75,7 @@ export default function Rail({ logoutAction, current }: Props) {
           "aria-current": active ? ("page" as const) : undefined,
           className: `grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
             active ? "bg-[#e6e6ea] text-soil" : ""
-          }`,
+          } ${item.bottom ? "ml-auto md:mt-auto md:ml-0" : ""}`,
         };
         const icon = (
           <svg
@@ -101,7 +103,7 @@ export default function Rail({ logoutAction, current }: Props) {
           </button>
         );
       })}
-      <form action={logoutAction} className="ml-auto md:mt-auto md:ml-0">
+      <form action={logoutAction}>
         <button
           title="Wyloguj"
           aria-label="Wyloguj"
