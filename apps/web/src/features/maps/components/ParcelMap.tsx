@@ -14,23 +14,25 @@ export default function ParcelMap() {
   const [parcel, setParcel] = useState<ParcelPositions>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [layers, setLayers] = useState<ParcelLayers>();
-  const [layersLoading, setLayersLoading] = useState(false);
+  // Warstwy zapamiętujemy razem z działką, dla której je pobrano – dzięki temu
+  // stan „ładowania” wyliczamy, zamiast ustawiać go synchronicznie w efekcie.
+  const [loaded, setLoaded] = useState<{
+    parcel: ParcelPositions;
+    layers?: ParcelLayers;
+  }>();
+  const layersLoading = !!parcel && loaded?.parcel !== parcel;
+  const layers = layersLoading ? undefined : loaded?.layers;
 
   // Za każdym razem, gdy rysowany jest nowy obrys działki, pobieramy dla niej
   // warstwy (meteo, satelita, gleba, teren). Poprzednie zapytania są anulowane.
   useEffect(() => {
     if (!parcel) return;
     const controller = new AbortController();
-    setLayers(undefined);
-    setLayersLoading(true);
     fetchParcelLayers(parcel, controller.signal)
-      .then(setLayers)
+      .then((layers) => setLoaded({ parcel, layers }))
       .catch(() => {
-        /* anulowane – nowa działka */
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLayersLoading(false);
+        // anulowane – nowa działka; przy innym błędzie kończymy ładowanie
+        if (!controller.signal.aborted) setLoaded({ parcel });
       });
     return () => controller.abort();
   }, [parcel]);
