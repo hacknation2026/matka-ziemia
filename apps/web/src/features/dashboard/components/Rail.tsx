@@ -48,6 +48,8 @@ const ITEMS: Item[] = [
   },
   {
     label: "Pogoda",
+    href: "/dashboard?panel=pogoda",
+    panel: true,
     icon: (
       <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2" />
     ),
