@@ -10,12 +10,24 @@ import {
   AppBar,
   Rail,
   SavedParcelsPanel,
+  WeatherPanel,
   type SavedParcel,
 } from "@/features/dashboard";
 import { ParcelAnalysisPanel } from "@/features/parcel-analysis";
 
 const SEARCH = "Mapa";
 const SAVED = "Moje działki";
+const WEATHER = "Pogoda";
+
+// Tytuł i podtytuł sekcji (górny pasek i arkusz na telefonie).
+const HEADINGS: Record<string, [string, string]> = {
+  [SAVED]: ["Moje działki", "Kliknij działkę, żeby pokazać ją na mapie"],
+  [WEATHER]: ["Pogoda", "Warunki dla wybranej działki"],
+};
+const DEFAULT_HEADING: [string, string] = [
+  "Sprawdź działkę",
+  "Ocena wody i rekomendacje",
+];
 
 type Props = {
   name?: string;
@@ -175,19 +187,11 @@ export default function DashboardView({
   };
 
   const account = { name, email, logoutAction };
-  const title = section === SAVED ? "Moje działki" : "Sprawdź działkę";
+  const [title, subtitle] = HEADINGS[section] ?? DEFAULT_HEADING;
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-white md:flex-row">
-      <AppBar
-        title={title}
-        subtitle={
-          section === SAVED
-            ? "Kliknij działkę, żeby pokazać ją na mapie"
-            : "Ocena wody i rekomendacje"
-        }
-        {...account}
-      />
+      <AppBar title={title} subtitle={subtitle} {...account} />
       <Rail
         {...account}
         current={open ? section : undefined}
@@ -258,8 +262,14 @@ export default function DashboardView({
                 ref={sheetContentRef}
                 className="min-h-0 overflow-hidden md:h-full"
               >
-                {/* oba panele zostają zamontowane, żeby nie gubić wpisanych danych */}
-                <div className={section === SAVED ? "hidden" : "md:h-full"}>
+                {/* panele zostają zamontowane, żeby nie gubić wpisanych danych */}
+                <div
+                  className={
+                    section === SAVED || section === WEATHER
+                      ? "hidden"
+                      : "md:h-full"
+                  }
+                >
                   <ParcelAnalysisPanel
                     parcelId={parcelId}
                     onParcelIdChange={setParcelId}
@@ -274,6 +284,9 @@ export default function DashboardView({
                     onSelect={openSaved}
                     onDelete={remove}
                   />
+                </div>
+                <div className={section === WEATHER ? "md:h-full" : "hidden"}>
+                  <WeatherPanel parcel={parcel} parcelId={parcelId} />
                 </div>
               </div>
             </div>

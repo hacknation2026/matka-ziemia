@@ -5,5 +5,6 @@ export { default as Rail } from "./components/Rail";
 export { default as AppBar } from "./components/AppBar";
 export { displayName } from "./lib/account";
 export { default as SettingsPanel } from "./components/SettingsPanel";
+export { default as WeatherPanel } from "./components/WeatherPanel";
 export { default as SavedParcelsPanel } from "./components/SavedParcelsPanel";
 export type { SavedParcel } from "./components/SavedParcelsPanel";
