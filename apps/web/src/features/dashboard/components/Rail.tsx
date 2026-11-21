@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 type Props = {
@@ -5,17 +7,21 @@ type Props = {
   logoutAction: () => Promise<void>;
   /** Etykieta aktywnej pozycji menu. */
   current?: string;
+  /** Na dashboardzie: pozycje z `panel` rozwijają/zwijają boczny panel zamiast nawigować. */
+  onToggle?: (label: string) => void;
 };
 
 const ITEMS = [
   {
     label: "Mapa",
     href: "/dashboard",
+    panel: true,
     icon: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />,
   },
   {
     label: "Moje działki",
-    href: "/dashboard/dzialki",
+    href: "/dashboard?panel=dzialki",
+    panel: true,
     icon: (
       <>
         <rect x="3" y="3" width="8" height="8" rx="2" />
@@ -50,7 +56,7 @@ const ITEMS = [
 ];
 
 // Wąskie menu z ikonami po lewej stronie panelu.
-export default function Rail({ logoutAction, current }: Props) {
+export default function Rail({ logoutAction, current, onToggle }: Props) {
   return (
     <nav className="flex shrink-0 items-center gap-2 border-line bg-rail px-3 py-2 md:w-[72px] md:flex-col md:border-r md:px-0 md:py-4">
       <span className="grid h-11 w-11 place-items-center rounded-xl bg-leaf text-white md:mb-4">
@@ -93,6 +99,19 @@ export default function Rail({ logoutAction, current }: Props) {
             {item.icon}
           </svg>
         );
+        if (item.panel && onToggle) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-expanded={active}
+              onClick={() => onToggle(item.label)}
+              {...props}
+            >
+              {icon}
+            </button>
+          );
+        }
         // pozycje bez href to jeszcze niepodpięte widoki
         return item.href ? (
           <Link key={item.label} href={item.href} {...props}>

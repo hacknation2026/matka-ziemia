@@ -1,38 +1,34 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { DashboardView, Rail } from "@/features/dashboard";
+import { DashboardView, type SavedParcel } from "@/features/dashboard";
 import { logout } from "./actions";
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ dzialka?: string }>;
+  searchParams: Promise<{ panel?: string }>;
 }) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login");
 
-  // Otwarcie z „Moich działek”: geometria jest już w bazie, nie pytamy ULDK.
-  const { dzialka } = await searchParams;
-  const saved = dzialka
-    ? (
-        await supabase
-          .from("dzialki")
-          .select("geometria")
-          .eq("id", dzialka)
-          .maybeSingle()
-      ).data
-    : null;
+  // RLS zwraca tylko działki zalogowanego użytkownika.
+  const { data: parcels, error } = await supabase
+    .from("dzialki_uzytkownika")
+    .select("id, dzialka_id, nazwa, created_at, dzialki(geometria)")
+    .order("created_at", { ascending: false })
+    // relacja n:1, więc dzialki to obiekt, nie tablica (klient bez wygenerowanych typów tego nie wie)
+    .overrideTypes<SavedParcel[], { merge: false }>();
+  if (error) throw new Error(error.message);
+
+  const { panel } = await searchParams;
 
   return (
-    <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
-      <Rail logoutAction={logout} current="Mapa" />
-      <DashboardView
-        key={dzialka}
-        email={data.claims.email}
-        initialParcelId={dzialka}
-        initialGeometry={saved?.geometria}
-      />
-    </div>
+    <DashboardView
+      email={data.claims.email}
+      logoutAction={logout}
+      parcels={parcels}
+      initialPanel={panel === "dzialki" ? "Moje działki" : "Mapa"}
+    />
   );
 }

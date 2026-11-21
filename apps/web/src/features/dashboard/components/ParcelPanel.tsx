@@ -4,7 +4,9 @@
 // Sam widok: obsługę wysyłki podłącza zespół przez `onSubmit`.
 type Props = {
   email?: string;
-  defaultParcelId?: string;
+  /** Numer działki — kontrolowany z zewnątrz, żeby „Moje działki” mogły go wpisać. */
+  parcelId?: string;
+  onParcelIdChange?: (id: string) => void;
   busy?: boolean;
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
   /** Zapisuje wpisaną działkę w „Moich działkach”. */
@@ -27,7 +29,8 @@ const CROPS = [
 
 export default function ParcelPanel({
   email,
-  defaultParcelId,
+  parcelId,
+  onParcelIdChange,
   busy,
   onSubmit,
   onSave,
@@ -36,7 +39,7 @@ export default function ParcelPanel({
   const tenYearsAgo = `${new Date().getFullYear() - 10}${today.slice(4)}`;
 
   return (
-    <aside className="flex shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
+    <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
       <header className="border-b border-line px-6 pt-5 pb-4">
         <h1 className="text-[22px] font-semibold tracking-tight">
           Sprawdź działkę
@@ -58,7 +61,8 @@ export default function ParcelPanel({
                 id="parcelId"
                 name="parcelId"
                 required
-                defaultValue={defaultParcelId}
+                value={parcelId}
+                onChange={(e) => onParcelIdChange?.(e.target.value)}
                 placeholder="np. 041101_1.0001.1234"
                 autoComplete="off"
                 className="input"

@@ -1,18 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
 import ParcelPanel from "./ParcelPanel";
+import Rail from "./Rail";
+import SavedParcelsPanel, { type SavedParcel } from "./SavedParcelsPanel";
+
+const SEARCH = "Mapa";
+const SAVED = "Moje działki";
 
 type Props = {
   email?: string;
-  /** Działka otwarta z „Moich działek” (?dzialka=ID). */
-  initialParcelId?: string;
-  /** Jej zapisana geometria (odpowiedź /apidzialki), jeśli jest w bazie. */
-  initialGeometry?: unknown;
+  logoutAction: () => Promise<void>;
+  parcels: SavedParcel[];
+  /** Panel otwarty na start (etykieta pozycji menu). */
+  initialPanel: string;
 };
 
 // Pobiera obrys z /apidzialki; zwraca surowy JSON albo rzuca Error z komunikatem.
@@ -31,17 +37,14 @@ async function fetchGeometry(id: string): Promise<string> {
 
 export default function DashboardView({
   email,
-  initialParcelId,
-  initialGeometry,
+  logoutAction,
+  parcels,
+  initialPanel,
 }: Props) {
-  const [parcel, setParcel] = useState<ParcelPositions | undefined>(() => {
-    if (!initialGeometry) return undefined;
-    try {
-      return parseParcel(JSON.stringify(initialGeometry));
-    } catch {
-      return undefined;
-    }
-  });
+  const router = useRouter();
+  const [panel, setPanel] = useState<string | null>(initialPanel);
+  const [parcelId, setParcelId] = useState("");
+  const [parcel, setParcel] = useState<ParcelPositions>();
   const [busy, setBusy] = useState(false);
 
   const run = async (action: () => Promise<void>) => {
@@ -83,21 +86,53 @@ export default function DashboardView({
       }
       if (error) throw new Error(error.message);
       toast.success("Działka zapisana");
+      router.refresh(); // odświeża listę „Moich działek” z serwera
     });
 
+  // Działa jak wyszukiwanie, ale obrys bierze z bazy zamiast z ULDK.
+  const openSaved = (p: SavedParcel) => {
+    setParcelId(p.dzialka_id);
+    setPanel(SEARCH);
+    try {
+      setParcel(parseParcel(JSON.stringify(p.dzialki?.geometria)));
+    } catch {
+      toast.error("Nie udało się odczytać obrysu tej działki.");
+    }
+  };
+
+  const open = panel !== null;
+
   return (
-    <>
-      <ParcelPanel
-        email={email}
-        defaultParcelId={initialParcelId}
-        busy={busy}
-        onSubmit={search}
-        onSave={save}
+    <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
+      <Rail
+        logoutAction={logoutAction}
+        current={panel ?? undefined}
+        onToggle={(label) => setPanel((p) => (p === label ? null : label))}
       />
+      {/* oba panele zostają zamontowane, żeby nie gubić wpisanych danych */}
+      <div
+        className={`shrink-0 overflow-hidden transition-[width] duration-300 ${
+          open ? "md:w-[360px]" : "hidden md:block md:w-0"
+        }`}
+      >
+        <div className={panel === SAVED ? "hidden" : "h-full"}>
+          <ParcelPanel
+            email={email}
+            parcelId={parcelId}
+            onParcelIdChange={setParcelId}
+            busy={busy}
+            onSubmit={search}
+            onSave={save}
+          />
+        </div>
+        <div className={panel === SAVED ? "h-full" : "hidden"}>
+          <SavedParcelsPanel parcels={parcels} onSelect={openSaved} />
+        </div>
+      </div>
       <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
         <PolandMap parcel={parcel} />
         <MascotGuide />
       </main>
-    </>
+    </div>
   );
 }
