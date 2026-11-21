@@ -1,0 +1,22 @@
+name: Setup
+description: Instaluje pnpm, Node i zależności, buduje paczkę shared
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Build shared
+      shell: bash
+      run: pnpm --filter @matka-ziemia/shared build

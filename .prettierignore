@@ -1,0 +1,15 @@
+# zależności i pliki generowane
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+*.tsbuildinfo
+next-env.d.ts
+
+# plik nadpisywany przez `next dev`
+apps/web/AGENTS.md
+
+# dokumentacja pisana ręcznie
+docs
+*.md
