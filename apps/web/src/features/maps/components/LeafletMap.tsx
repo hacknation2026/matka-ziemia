@@ -6,21 +6,21 @@ import {
   latLngBounds,
   type Bounds,
   type LatLng,
+  type LatLngBounds,
   type LatLngBoundsExpression,
   type TileLayer as LeafletTileLayer,
 } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Polygon, TileLayer, useMap } from "react-leaflet";
 import type { ParcelPositions } from "../lib/parcel";
+import { minZoomForCoverage } from "../lib/zoom";
 
 // Esri World Imagery — zdjęcia lotnicze i satelitarne całego świata, bez klucza API.
 const WORLD_IMAGERY_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
-const INITIAL_BOUNDS: LatLngBoundsExpression = [
-  [49.0, 14.1],
-  [54.9, 24.2],
-];
+// Prostokąt otaczający Polskę.
+const INITIAL_BOUNDS = latLngBounds([49.0, 14.1], [54.9, 24.2]);
 
 type Props = {
   parcel?: ParcelPositions;
@@ -41,6 +41,26 @@ function FitParcel({ parcel }: { parcel: ParcelPositions }) {
   return null;
 }
 
+// Nie pozwala oddalić mapy tak, żeby Polska zajmowała mniej niż połowę widoku.
+// shortcut: liczy prostokąt otaczający Polskę, nie jej obrys; sam kraj to ~70% prostokąta.
+function LimitZoomOut({ bounds }: { bounds: LatLngBounds }) {
+  const map = useMap();
+  useEffect(() => {
+    const update = () => {
+      const size = map
+        .project(bounds.getSouthEast(), 0)
+        .subtract(map.project(bounds.getNorthWest(), 0));
+      map.setMinZoom(minZoomForCoverage(size, map.getSize()));
+    };
+    update();
+    map.on("resize", update);
+    return () => {
+      map.off("resize", update);
+    };
+  }, [map, bounds]);
+  return null;
+}
+
 // Przycisk przywracający widok początkowy.
 function ResetViewButton({ bounds }: { bounds: LatLngBoundsExpression }) {
   const map = useMap();
@@ -54,17 +74,29 @@ function ResetViewButton({ bounds }: { bounds: LatLngBoundsExpression }) {
   }, []);
 
   return (
-    <div ref={containerRef} className="leaflet-top leaflet-right">
-      <div className="leaflet-control">
-        <button
-          type="button"
-          onClick={() => map.fitBounds(bounds)}
-          title="Przywróć widok początkowy"
-          className="cursor-pointer rounded bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow hover:bg-gray-100"
+    // left-[54px]: tuż na prawo od kontrolki zoomu Leafleta (10px marginesu + 34px szerokości + odstęp)
+    <div ref={containerRef} className="absolute top-2.5 left-[54px] z-[1000]">
+      <button
+        type="button"
+        onClick={() => map.fitBounds(bounds)}
+        title="Przywróć widok początkowy"
+        className="btn-ghost gap-2 px-4 py-2 text-sm shadow-md"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          Resetuj widok
-        </button>
-      </div>
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+        </svg>
+        Resetuj widok
+      </button>
     </div>
   );
 }
@@ -114,8 +146,15 @@ export default function LeafletMap({
   className = "h-screen w-full",
 }: Props) {
   return (
-    <MapContainer bounds={INITIAL_BOUNDS} maxZoom={21} className={className}>
+    <MapContainer
+      bounds={INITIAL_BOUNDS}
+      maxBounds={INITIAL_BOUNDS}
+      maxBoundsViscosity={1}
+      maxZoom={21}
+      className={className}
+    >
       <BufferedTileLayer bufferTiles={2} />
+      <LimitZoomOut bounds={INITIAL_BOUNDS} />
       <ResetViewButton bounds={INITIAL_BOUNDS} />
       {parcel && (
         <>
