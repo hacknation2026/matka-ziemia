@@ -1,3 +1,5 @@
+import { formatDatePl } from "@/lib/formatDate";
+
 export type SavedParcel = {
   id: string;
   dzialka_id: string;
@@ -58,8 +60,7 @@ export default function SavedParcelsPanel({
                       {p.nazwa ?? p.dzialka_id}
                     </span>
                     <span className="text-[12.5px] text-muted">
-                      Zapisano{" "}
-                      {new Date(p.created_at).toLocaleDateString("pl-PL")}
+                      Zapisano {formatDatePl(p.created_at)}
                     </span>
                   </button>
                   <button
