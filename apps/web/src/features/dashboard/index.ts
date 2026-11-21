@@ -2,3 +2,6 @@
 export { default as ParcelPanel } from "./components/ParcelPanel";
 export { CROPS } from "./lib/crops";
 export { default as Rail } from "./components/Rail";
+export { default as SettingsPanel } from "./components/SettingsPanel";
+export { default as SavedParcelsPanel } from "./components/SavedParcelsPanel";
+export type { SavedParcel } from "./components/SavedParcelsPanel";

@@ -6,7 +6,13 @@ import { ParcelPanel } from "@/features/dashboard";
 import { buildMapUrl, validateAnalysis } from "../lib/analysis";
 
 // Podłącza formularz ParcelPanel do strony /map-parcel.
-export default function ParcelAnalysisPanel({ email }: { email?: string }) {
+// Pozostałe propsy (np. zapisywanie działki) trafiają prosto do ParcelPanel.
+type Props = Omit<
+  React.ComponentProps<typeof ParcelPanel>,
+  "onSubmit" | "submitting" | "error"
+>;
+
+export default function ParcelAnalysisPanel(props: Props) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +36,7 @@ export default function ParcelAnalysisPanel({ email }: { email?: string }) {
 
   return (
     <ParcelPanel
-      email={email}
+      {...props}
       onSubmit={handleSubmit}
       submitting={submitting}
       error={error}

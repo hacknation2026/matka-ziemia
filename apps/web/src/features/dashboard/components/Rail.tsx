@@ -1,16 +1,27 @@
+"use client";
+
+import Link from "next/link";
+
 type Props = {
   /** Akcja wylogowania z app/dashboard (server action). */
   logoutAction: () => Promise<void>;
+  /** Etykieta aktywnej pozycji menu. */
+  current?: string;
+  /** Na dashboardzie: pozycje z `panel` rozwijają/zwijają boczny panel zamiast nawigować. */
+  onToggle?: (label: string) => void;
 };
 
 const ITEMS = [
   {
     label: "Mapa",
-    current: true,
+    href: "/dashboard",
+    panel: true,
     icon: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />,
   },
   {
     label: "Moje działki",
+    href: "/dashboard?panel=dzialki",
+    panel: true,
     icon: (
       <>
         <rect x="3" y="3" width="8" height="8" rx="2" />
@@ -30,10 +41,22 @@ const ITEMS = [
     label: "Raporty",
     icon: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
   },
+  {
+    label: "Ustawienia",
+    // przypięte na dole, tuż nad wylogowaniem
+    bottom: true,
+    href: "/dashboard/settings",
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </>
+    ),
+  },
 ];
 
 // Wąskie menu z ikonami po lewej stronie panelu.
-export default function Rail({ logoutAction }: Props) {
+export default function Rail({ logoutAction, current, onToggle }: Props) {
   return (
     <nav className="flex shrink-0 items-center gap-2 border-line bg-rail px-3 py-2 md:w-[72px] md:flex-col md:border-r md:px-0 md:py-4">
       <span className="grid h-11 w-11 place-items-center rounded-xl bg-leaf text-white md:mb-4">
@@ -51,17 +74,17 @@ export default function Rail({ logoutAction }: Props) {
         </svg>
         <span className="sr-only">Kropla</span>
       </span>
-      {ITEMS.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          title={item.label}
-          aria-label={item.label}
-          aria-current={item.current ? "page" : undefined}
-          className={`grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
-            item.current ? "bg-[#e6e6ea] text-soil" : ""
-          }`}
-        >
+      {ITEMS.map((item) => {
+        const active = item.label === current;
+        const props = {
+          title: item.label,
+          "aria-label": item.label,
+          "aria-current": active ? ("page" as const) : undefined,
+          className: `grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
+            active ? "bg-[#e6e6ea] text-soil" : ""
+          } ${item.bottom ? "ml-auto md:mt-auto md:ml-0" : ""}`,
+        };
+        const icon = (
           <svg
             width="22"
             height="22"
@@ -75,9 +98,32 @@ export default function Rail({ logoutAction }: Props) {
           >
             {item.icon}
           </svg>
-        </button>
-      ))}
-      <form action={logoutAction} className="ml-auto md:mt-auto md:ml-0">
+        );
+        if (item.panel && onToggle) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-expanded={active}
+              onClick={() => onToggle(item.label)}
+              {...props}
+            >
+              {icon}
+            </button>
+          );
+        }
+        // pozycje bez href to jeszcze niepodpięte widoki
+        return item.href ? (
+          <Link key={item.label} href={item.href} {...props}>
+            {icon}
+          </Link>
+        ) : (
+          <button key={item.label} type="button" {...props}>
+            {icon}
+          </button>
+        );
+      })}
+      <form action={logoutAction}>
         <button
           title="Wyloguj"
           aria-label="Wyloguj"

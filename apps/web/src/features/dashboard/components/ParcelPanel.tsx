@@ -6,14 +6,24 @@ import { CROPS } from "../lib/crops";
 // Sam widok: obsługę wysyłki podłącza zespół przez `onSubmit`.
 type Props = {
   email?: string;
+  /** Numer działki — kontrolowany z zewnątrz, żeby „Moje działki” mogły go wpisać. */
+  parcelId?: string;
+  onParcelIdChange?: (id: string) => void;
+  busy?: boolean;
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
+  /** Zapisuje wpisaną działkę w „Moich działkach”. */
+  onSave?: (parcelId: string) => void;
   submitting?: boolean;
   error?: string;
 };
 
 export default function ParcelPanel({
   email,
+  parcelId,
+  onParcelIdChange,
+  busy,
   onSubmit,
+  onSave,
   submitting,
   error,
 }: Props) {
@@ -21,7 +31,7 @@ export default function ParcelPanel({
   const tenYearsAgo = `${new Date().getFullYear() - 10}${today.slice(4)}`;
 
   return (
-    <aside className="flex shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
+    <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
       <header className="border-b border-line px-6 pt-5 pb-4">
         <h1 className="text-[22px] font-semibold tracking-tight">
           Sprawdź działkę
@@ -38,14 +48,45 @@ export default function ParcelPanel({
             <label htmlFor="parcelId" className="text-sm font-semibold">
               Numer działki ewidencyjnej
             </label>
-            <input
-              id="parcelId"
-              name="parcelId"
-              required
-              placeholder="np. 041101_1.0001.1234"
-              autoComplete="off"
-              className="input"
-            />
+            <div className="flex gap-2">
+              <input
+                id="parcelId"
+                name="parcelId"
+                required
+                value={parcelId}
+                onChange={(e) => onParcelIdChange?.(e.target.value)}
+                placeholder="np. 041101_1.0001.1234"
+                autoComplete="off"
+                className="input"
+              />
+              {onSave && (
+                <button
+                  type="button"
+                  title="Zapisz działkę"
+                  aria-label="Zapisz działkę"
+                  disabled={busy}
+                  onClick={(e) => {
+                    const input = e.currentTarget.form?.parcelId;
+                    if (input?.reportValidity()) onSave(input.value.trim());
+                  }}
+                  className="grid w-12 shrink-0 place-items-center rounded-[0.9rem] border border-line bg-white text-soil transition hover:bg-rail disabled:opacity-50"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 3h12v18l-6-4-6 4z" />
+                  </svg>
+                </button>
+              )}
+            </div>
             <p className="text-xs leading-relaxed text-muted">
               Pełny identyfikator albo obręb i numer działki.
             </p>
@@ -91,7 +132,11 @@ export default function ParcelPanel({
             </p>
           )}
 
-          <button type="submit" disabled={submitting} className="btn w-full">
+          <button
+            type="submit"
+            disabled={submitting || busy}
+            className="btn w-full"
+          >
             {submitting ? "Przechodzę do mapy..." : "Analizuj działkę"}
           </button>
         </form>
