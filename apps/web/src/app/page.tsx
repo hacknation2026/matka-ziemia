@@ -1,23 +1,19 @@
 import Link from "next/link";
 import { APP_NAME } from "@matka-ziemia/shared";
+import { Logo } from "@/features/brand";
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-gray-50 px-6 text-center">
-      <h1 className="text-5xl font-bold tracking-tight text-black">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-[radial-gradient(120%_90%_at_10%_0%,#F7FBF3_0%,#DDEFD2_55%,#B9DDA6_100%)] px-6 text-center">
+      <Logo size={40} />
+      <h1 className="font-hero text-5xl font-extrabold tracking-tight text-soil">
         {APP_NAME}
       </h1>
       <div className="flex gap-3">
-        <Link
-          href="/login"
-          className="rounded-2xl bg-black px-6 py-3 text-sm font-medium text-white transition hover:opacity-90"
-        >
+        <Link href="/login" className="btn">
           Zaloguj się
         </Link>
-        <Link
-          href="/register"
-          className="rounded-2xl border border-gray-300 bg-white px-6 py-3 text-sm font-medium text-black transition hover:bg-gray-100"
-        >
+        <Link href="/register" className="btn-ghost">
           Załóż konto
         </Link>
       </div>

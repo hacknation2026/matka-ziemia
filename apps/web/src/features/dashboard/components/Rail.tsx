@@ -1,0 +1,103 @@
+type Props = {
+  /** Akcja wylogowania z app/dashboard (server action). */
+  logoutAction: () => Promise<void>;
+};
+
+const ITEMS = [
+  {
+    label: "Mapa",
+    current: true,
+    icon: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />,
+  },
+  {
+    label: "Moje działki",
+    icon: (
+      <>
+        <rect x="3" y="3" width="8" height="8" rx="2" />
+        <rect x="13" y="3" width="8" height="8" rx="2" />
+        <rect x="3" y="13" width="8" height="8" rx="2" />
+        <rect x="13" y="13" width="8" height="8" rx="2" />
+      </>
+    ),
+  },
+  {
+    label: "Pogoda",
+    icon: (
+      <path d="M7 17h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 17zM9 20l-1 2M13 20l-1 2M17 20l-1 2" />
+    ),
+  },
+  {
+    label: "Raporty",
+    icon: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
+  },
+];
+
+// Wąskie menu z ikonami po lewej stronie panelu.
+export default function Rail({ logoutAction }: Props) {
+  return (
+    <nav className="flex shrink-0 items-center gap-2 border-line bg-rail px-3 py-2 md:w-[72px] md:flex-col md:border-r md:px-0 md:py-4">
+      <span className="grid h-11 w-11 place-items-center rounded-xl bg-leaf text-white md:mb-4">
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+        </svg>
+        <span className="sr-only">Kropla</span>
+      </span>
+      {ITEMS.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          title={item.label}
+          aria-label={item.label}
+          aria-current={item.current ? "page" : undefined}
+          className={`grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
+            item.current ? "bg-[#e6e6ea] text-soil" : ""
+          }`}
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            {item.icon}
+          </svg>
+        </button>
+      ))}
+      <form action={logoutAction} className="ml-auto md:mt-auto md:ml-0">
+        <button
+          title="Wyloguj"
+          aria-label="Wyloguj"
+          className="grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />
+          </svg>
+        </button>
+      </form>
+    </nav>
+  );
+}
