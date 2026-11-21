@@ -47,13 +47,16 @@ export default function SettingsPanel({ email, username, hasPassword }: Props) {
 
   return (
     <section className="flex flex-1 flex-col overflow-y-auto">
-      <header className="border-b border-line px-6 pt-5 pb-4">
-        <h1 className="text-[22px] font-semibold tracking-tight">Ustawienia</h1>
-        <p className="mt-0.5 text-sm text-muted">Konto i bezpieczeństwo</p>
+      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
+      <header className="border-b border-line px-5 pt-5 pb-3 max-md:hidden">
+        <h1 className="text-lg leading-tight font-semibold tracking-tight">
+          Ustawienia
+        </h1>
+        <p className="mt-px text-[12.5px] text-muted">Konto i bezpieczeństwo</p>
       </header>
 
-      <div className="flex max-w-xl flex-col gap-5 p-5">
-        <div className="flex flex-col gap-3 rounded-2xl bg-tile p-5">
+      <div className="flex max-w-xl flex-col gap-4 p-5">
+        <div className="flex flex-col gap-3 rounded-[20px] bg-tile p-4">
           <h2 className="font-semibold">Konto</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted">Nazwa użytkownika</dt>
@@ -63,14 +66,14 @@ export default function SettingsPanel({ email, username, hasPassword }: Props) {
           </dl>
         </div>
 
-        <form onSubmit={changePassword} className="rounded-2xl bg-tile p-5">
+        <form onSubmit={changePassword} className="rounded-[20px] bg-tile p-4">
           <fieldset
             disabled={!hasPassword}
-            className="flex flex-col gap-5 disabled:opacity-50"
+            className="flex flex-col gap-4 disabled:opacity-50"
           >
             <legend className="contents font-semibold">Zmiana hasła</legend>
             {!hasPassword && (
-              <p className="text-xs text-muted">
+              <p className="text-[12.5px] text-muted">
                 Logujesz się przez Google, więc Twoje konto nie ma hasła.
               </p>
             )}

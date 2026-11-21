@@ -31,12 +31,12 @@ export default function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 lg:gap-5">
       <Field
         id="email"
         label="E-mail"
         type="email"
-        placeholder="ty@example.com"
+        placeholder="rolnik@przyklad.pl"
         autoComplete="email"
       />
       <Field

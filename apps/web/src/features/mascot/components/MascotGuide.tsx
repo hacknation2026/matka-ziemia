@@ -28,16 +28,27 @@ function polishVoice() {
   );
 }
 
-type Props = { text?: string };
+type Props = {
+  text?: string;
+  /** Sterowane z zewnątrz (np. przyciskiem „Pomocnik” w menu). Zamknięta Matka Ziemia:
+   *  na desktopie zmniejsza się do 1/3 w prawym dolnym rogu, na telefonie znika. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
 
 // Matka Ziemia w rogu mapy: dymek z napisami i opcjonalnym głosem.
-export default function MascotGuide({ text = HELLO }: Props) {
+export default function MascotGuide({
+  text = HELLO,
+  open,
+  onOpenChange,
+}: Props) {
   const words = useMemo(() => toWords(text), [text]);
   const [active, setActive] = useState(-1);
   const [talking, setTalking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
-  const [open, setOpen] = useState(true);
+  // aktualne ustawienie głosu dla powitania po ponownym otwarciu (bez restartu efektu)
+  const voiceRef = useRef(false);
   const raf = useRef(0);
 
   const stop = useCallback(() => {
@@ -76,7 +87,6 @@ export default function MascotGuide({ text = HELLO }: Props) {
   const say = useCallback(
     (withVoice: boolean) => {
       stop();
-      setOpen(true);
       setActive(-1);
       if (!withVoice || !("speechSynthesis" in window)) return playSilent();
       const u = new SpeechSynthesisUtterance(text);
@@ -112,24 +122,36 @@ export default function MascotGuide({ text = HELLO }: Props) {
     [playSilent, stop, text, words],
   );
 
+  // Po otwarciu (także ponownym) Matka Ziemia się wita; zamknięcie przerywa mowę.
   useEffect(() => {
-    const t = setTimeout(() => say(false), 500);
+    if (!open) return;
+    const t = setTimeout(() => say(voiceRef.current), 500);
     return () => {
       clearTimeout(t);
       stop();
     };
-  }, [say, stop]);
+  }, [open, say, stop]);
 
   const toggleVoice = () => {
     const next = !voiceOn;
     setVoiceOn(next);
+    voiceRef.current = next;
     if (next) say(true);
     else stop();
   };
 
   return (
-    <div className="pointer-events-none absolute right-2 bottom-0 left-2 z-[500] flex items-end justify-end gap-1 md:left-auto md:right-16 md:gap-2">
+    <div
+      className={`pointer-events-none absolute right-2 bottom-0 left-2 z-[500] flex items-end justify-end gap-1 transition-[right,bottom,opacity,translate,visibility] duration-300 md:left-auto md:gap-2 ${
+        open
+          ? "md:right-16"
+          : // desktop: zmniejszona w prawym dolnym rogu; telefon: płynnie znika w dół
+            // (invisible po animacji — nie da się jej kliknąć ani złapać fokusem)
+            "max-md:invisible max-md:translate-y-6 max-md:opacity-0 md:right-3 md:bottom-3"
+      }`}
+    >
       <div
+        inert={!open}
         role="status"
         aria-live="polite"
         className={`pointer-events-auto mb-[28%] min-w-0 flex-1 origin-bottom-right md:w-72 md:flex-none rounded-2xl bg-white p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0_/_0.35)] transition duration-200 ${
@@ -185,10 +207,7 @@ export default function MascotGuide({ text = HELLO }: Props) {
           </button>
           <button
             type="button"
-            onClick={() => {
-              stop();
-              setOpen(false);
-            }}
+            onClick={() => onOpenChange(false)}
             className="rounded-full bg-tile px-3 py-1.5 text-xs font-semibold transition hover:bg-line"
           >
             Schowaj
@@ -197,12 +216,13 @@ export default function MascotGuide({ text = HELLO }: Props) {
       </div>
       <button
         type="button"
-        onClick={() => !open && say(voiceOn)}
-        aria-label="Pokaż Matkę Ziemię"
+        onClick={() => onOpenChange(!open)}
+        aria-label={open ? "Schowaj Matkę Ziemię" : "Pokaż Matkę Ziemię"}
         className={`pointer-events-auto aspect-[600/820] transition-[height] duration-300 ${
           open
             ? "h-[min(28vh,190px)] shrink-0 md:h-[min(46vh,380px)]"
-            : "h-[min(20vh,150px)] shrink-0"
+            : // 1/3 pełnej wielkości z desktopu (na telefonie zamknięta jest ukryta)
+              "h-[calc(min(46vh,380px)/3)] shrink-0"
         }`}
       >
         <MotherEarth speaking={speaking} talking={talking} sticker />
