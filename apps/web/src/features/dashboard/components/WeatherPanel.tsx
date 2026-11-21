@@ -92,34 +92,39 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
 
   return (
     <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
-      <header className="border-b border-line px-6 pt-5 pb-4">
-        <h1 className="text-[22px] font-semibold tracking-tight">Pogoda</h1>
-        <p className="mt-0.5 truncate text-sm text-muted">
+      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
+      <header className="border-b border-line px-5 pt-5 pb-3 max-md:hidden">
+        <h1 className="text-lg leading-tight font-semibold tracking-tight">
+          Pogoda
+        </h1>
+        <p className="mt-px truncate text-[12.5px] text-muted">
           {parcelId ? `Działka ${parcelId}` : "Warunki dla wybranej działki"}
         </p>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="flex-1 p-5 max-md:px-[18px] max-md:pt-0 md:overflow-y-auto">
         {!parcel ? (
-          <p className="rounded-2xl bg-tile p-5 text-sm text-muted">
+          <p className="rounded-[20px] bg-tile p-4 text-sm text-muted">
             Najpierw wybierz działkę — wpisz jej numer w panelu „Mapa” albo
             kliknij ją w „Moich działkach”.
           </p>
         ) : loading ? (
-          <p className="rounded-2xl bg-tile p-5 text-sm text-muted">
+          <p className="rounded-[20px] bg-tile p-4 text-sm text-muted">
             Pobieram dane pogodowe...
           </p>
         ) : current?.error ? (
           <p
             role="alert"
-            className="rounded-2xl bg-tile p-5 text-sm text-red-600"
+            className="rounded-[20px] bg-tile p-4 text-sm text-[#c8452e]"
           >
             {current.error}
           </p>
         ) : (
-          <div className="flex flex-col gap-4">
-            <section className="rounded-2xl bg-tile p-5">
-              <h2 className="text-sm font-semibold">Teraz</h2>
+          <div className="flex flex-col gap-3">
+            <section className="rounded-[20px] bg-tile p-4">
+              <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
+                Teraz
+              </h2>
               <p className="mt-2 text-4xl font-semibold tracking-tight">
                 {fmt(current?.data?.current?.temperature_2m, "°C", 1)}
               </p>
@@ -135,8 +140,10 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
             </section>
 
             {past && balance !== undefined && (
-              <section className="rounded-2xl bg-tile p-5">
-                <h2 className="text-sm font-semibold">Bilans wody — 14 dni</h2>
+              <section className="rounded-[20px] bg-tile p-4">
+                <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
+                  Bilans wody — 14 dni
+                </h2>
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div>
                     <dt className="text-xs text-muted">Opad</dt>
@@ -150,7 +157,7 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
                     <dt className="text-xs text-muted">Bilans</dt>
                     <dd
                       className={`font-semibold ${
-                        balance < 0 ? "text-red-600" : "text-leaf"
+                        balance < 0 ? "text-[#c8452e]" : "text-leaf"
                       }`}
                     >
                       {balance > 0 ? "+" : ""}
@@ -167,8 +174,10 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
             )}
 
             {daily && (
-              <section className="rounded-2xl bg-tile p-5">
-                <h2 className="text-sm font-semibold">Prognoza 7 dni</h2>
+              <section className="rounded-[20px] bg-tile p-4">
+                <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
+                  Prognoza 7 dni
+                </h2>
                 <ul className="mt-3 flex flex-col divide-y divide-line text-sm">
                   {daily.time.slice(todayIdx).map((day, i) => {
                     const d = todayIdx + i;
@@ -180,10 +189,10 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
                         <span className="w-16 capitalize">
                           {dayLabel(day, i)}
                         </span>
-                        <span className="text-muted">
+                        <span className="flex-1 text-right text-muted tabular-nums">
                           {fmt(daily.precipitation_sum[d], "mm", 1)}
                         </span>
-                        <span className="w-24 text-right">
+                        <span className="w-20 text-right tabular-nums">
                           <span className="font-semibold">
                             {fmt(daily.temperature_2m_max[d], "°")}
                           </span>{" "}
@@ -201,7 +210,7 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
         )}
       </div>
 
-      <footer className="border-t border-line px-6 py-3 text-xs text-muted">
+      <footer className="border-t border-line px-5 py-3 text-xs text-muted max-md:hidden">
         Dane: Open-Meteo
       </footer>
     </aside>

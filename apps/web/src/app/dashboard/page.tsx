@@ -30,7 +30,13 @@ export default async function DashboardPage({
       email={data.claims.email}
       logoutAction={logout}
       parcels={parcels}
-      initialPanel={panel === "dzialki" ? "Moje działki" : "Mapa"}
+      initialPanel={
+        panel === "dzialki"
+          ? "Moje działki"
+          : panel === "pogoda"
+            ? "Pogoda"
+            : "Mapa"
+      }
     />
   );
 }
