@@ -3,13 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ParcelPanel, Rail } from "@/features/dashboard";
 import { PolandMap } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
-
-async function logout() {
-  "use server";
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/login");
-}
+import { logout } from "./actions";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -18,7 +12,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
-      <Rail logoutAction={logout} />
+      <Rail logoutAction={logout} current="Mapa" />
       <ParcelPanel email={data.claims.email} />
       <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
         <PolandMap />
