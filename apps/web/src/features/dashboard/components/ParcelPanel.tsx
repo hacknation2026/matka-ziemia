@@ -1,27 +1,22 @@
 "use client";
 
+import { CROPS } from "../lib/crops";
+
 // Formularz z zadania (pkt 3.3): numer działki, uprawa i data analizy.
 // Sam widok: obsługę wysyłki podłącza zespół przez `onSubmit`.
 type Props = {
   email?: string;
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
+  submitting?: boolean;
+  error?: string;
 };
 
-const CROPS = [
-  "Pszenica ozima",
-  "Pszenica jara",
-  "Żyto",
-  "Jęczmień",
-  "Pszenżyto",
-  "Owies",
-  "Kukurydza",
-  "Rzepak",
-  "Ziemniaki",
-  "Buraki cukrowe",
-  "Użytki zielone",
-];
-
-export default function ParcelPanel({ email, onSubmit }: Props) {
+export default function ParcelPanel({
+  email,
+  onSubmit,
+  submitting,
+  error,
+}: Props) {
   const today = new Date().toISOString().slice(0, 10);
   const tenYearsAgo = `${new Date().getFullYear() - 10}${today.slice(4)}`;
 
@@ -90,8 +85,14 @@ export default function ParcelPanel({ email, onSubmit }: Props) {
             </p>
           </div>
 
-          <button type="submit" className="btn w-full">
-            Analizuj działkę
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" disabled={submitting} className="btn w-full">
+            {submitting ? "Przechodzę do mapy..." : "Analizuj działkę"}
           </button>
         </form>
       </div>
