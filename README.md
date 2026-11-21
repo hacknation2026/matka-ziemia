@@ -38,6 +38,8 @@ Skrypty z katalogu głównego: `pnpm dev | build | lint | test | format`.
    - Email – domyślnie włączony (potwierdzanie e-maila można wyłączyć na czas hackathonu),
    - Google – Client ID/Secret z Google Cloud Console; jako redirect URI w Google wpisz
      `https://<projekt>.supabase.co/auth/v1/callback`,
+4. **SQL Editor**: uruchom migracje z `supabase/migrations/` (po kolei, wg nazwy pliku)
+   albo `npx supabase link --project-ref <id> && npx supabase db push`.
 
 ## Deploy na Vercel
 
