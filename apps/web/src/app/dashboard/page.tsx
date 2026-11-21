@@ -1,27 +1,35 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Rail } from "@/features/dashboard";
-import { ParcelAnalysisWorkspace } from "@/features/parcel-analysis";
-import { MascotGuide } from "@/features/mascot";
+import { type SavedParcel } from "@/features/dashboard";
+import { logout } from "./actions";
+import DashboardView from "./DashboardView";
 
-async function logout() {
-  "use server";
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/login");
-}
-
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ panel?: string }>;
+}) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login");
 
+  // RLS zwraca tylko działki zalogowanego użytkownika.
+  const { data: parcels, error } = await supabase
+    .from("dzialki_uzytkownika")
+    .select("id, dzialka_id, nazwa, created_at, dzialki(geometria)")
+    .order("created_at", { ascending: false })
+    // relacja n:1, więc dzialki to obiekt, nie tablica (klient bez wygenerowanych typów tego nie wie)
+    .overrideTypes<SavedParcel[], { merge: false }>();
+  if (error) throw new Error(error.message);
+
+  const { panel } = await searchParams;
+
   return (
-    <div className="flex min-h-screen flex-col bg-white md:h-screen md:flex-row md:overflow-hidden">
-      <Rail logoutAction={logout} />
-      <ParcelAnalysisWorkspace email={data.claims.email}>
-        <MascotGuide />
-      </ParcelAnalysisWorkspace>
-    </div>
+    <DashboardView
+      email={data.claims.email}
+      logoutAction={logout}
+      parcels={parcels}
+      initialPanel={panel === "dzialki" ? "Moje działki" : "Mapa"}
+    />
   );
 }

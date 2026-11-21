@@ -4,22 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { ParcelPanel } from "@/features/dashboard";
 import {
   parcelErrorMessage,
-  PolandMap,
   requestParcel,
   type ParcelPositions,
 } from "@/features/maps";
 import { validateAnalysis } from "../lib/analysis";
 
-// Formularz + mapa na dashboardzie: pobiera obrys z /apidzialki i przekazuje
-// go do mapy, która rysuje go i przybliża widok. Bez zmiany adresu URL.
-export default function ParcelAnalysisWorkspace({
-  email,
-  children,
-}: {
-  email?: string;
-  children?: React.ReactNode;
-}) {
-  const [parcel, setParcel] = useState<ParcelPositions>();
+// Podłącza formularz ParcelPanel do pobierania obrysu z /apidzialki.
+// Obrys trafia do rodzica przez `onParcel` (mapa rysuje go i przybliża widok),
+// bez zmiany adresu URL. Pozostałe propsy (np. zapisywanie działki) trafiają
+// prosto do ParcelPanel.
+type Props = Omit<
+  React.ComponentProps<typeof ParcelPanel>,
+  "onSubmit" | "submitting" | "error"
+> & {
+  onParcel: (positions: ParcelPositions) => void;
+};
+
+export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -47,7 +48,7 @@ export default function ParcelAnalysisWorkspace({
         result.params.id,
         controller.signal,
       );
-      if (!controller.signal.aborted) setParcel(positions);
+      if (!controller.signal.aborted) onParcel(positions);
     } catch (err) {
       if (!controller.signal.aborted) setError(parcelErrorMessage(err));
     } finally {
@@ -57,17 +58,11 @@ export default function ParcelAnalysisWorkspace({
   };
 
   return (
-    <>
-      <ParcelPanel
-        email={email}
-        onSubmit={handleSubmit}
-        submitting={submitting}
-        error={error}
-      />
-      <main className="relative min-h-[70vh] flex-1 overflow-hidden bg-night md:min-h-0 [&_.leaflet-container]:h-full!">
-        <PolandMap parcel={parcel} />
-        {children}
-      </main>
-    </>
+    <ParcelPanel
+      {...props}
+      onSubmit={handleSubmit}
+      submitting={submitting}
+      error={error}
+    />
   );
 }

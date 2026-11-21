@@ -2,4 +2,4 @@
 export { default as PolandMap } from "./components/PolandMap";
 export { default as ParcelMap } from "./components/ParcelMap";
 export { requestParcel, parcelErrorMessage } from "./lib/requestParcel";
-export type { ParcelPositions } from "./lib/parcel";
+export { parseParcel, type ParcelPositions } from "./lib/parcel";
