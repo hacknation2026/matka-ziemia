@@ -52,3 +52,13 @@ Skrypty z katalogu głównego: `pnpm dev | build | lint | test | format`.
 - `src/proxy.ts` – odświeża sesję przy każdym żądaniu i przekierowuje niezalogowanych z `/dashboard` na `/login`.
   Nowe chronione ścieżki dopisz do `PROTECTED`.
 - `src/app/auth/callback/route.ts` – powrót z OAuth i z linku potwierdzającego e-mail.
+
+## Struktura (feature-based)
+
+```
+apps/web/src/
+  app/              # tylko routing — cienkie strony importujące z features
+  features/<nazwa>/ # wszystko danego feature'a: components/, actions/, hooks/…
+    index.ts        # publiczne API — importuj tylko przez "@/features/<nazwa>"
+  lib/              # infrastruktura współdzielona (np. supabase)
+```

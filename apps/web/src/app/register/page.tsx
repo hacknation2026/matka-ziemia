@@ -1,8 +1,10 @@
-import AuthCard from "@/components/auth/AuthCard";
-import AuthFooter from "@/components/auth/AuthFooter";
-import AuthHeader from "@/components/auth/AuthHeader";
-import OAuthButtons from "@/components/auth/OAuthButtons";
-import RegisterForm from "@/components/auth/RegisterForm";
+import {
+  AuthCard,
+  AuthFooter,
+  AuthHeader,
+  OAuthButtons,
+  RegisterForm,
+} from "@/features/auth";
 
 export default function RegisterPage() {
   return (

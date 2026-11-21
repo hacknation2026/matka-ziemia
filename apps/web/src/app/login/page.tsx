@@ -1,8 +1,10 @@
-import AuthCard from "@/components/auth/AuthCard";
-import AuthFooter from "@/components/auth/AuthFooter";
-import AuthHeader from "@/components/auth/AuthHeader";
-import LoginForm from "@/components/auth/LoginForm";
-import OAuthButtons from "@/components/auth/OAuthButtons";
+import {
+  AuthCard,
+  AuthFooter,
+  AuthHeader,
+  LoginForm,
+  OAuthButtons,
+} from "@/features/auth";
 
 export default function LoginPage() {
   return (
