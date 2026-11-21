@@ -6,9 +6,12 @@ import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
-import ParcelPanel from "./ParcelPanel";
-import Rail from "./Rail";
-import SavedParcelsPanel, { type SavedParcel } from "./SavedParcelsPanel";
+import {
+  Rail,
+  SavedParcelsPanel,
+  type SavedParcel,
+} from "@/features/dashboard";
+import { ParcelAnalysisPanel } from "@/features/parcel-analysis";
 
 const SEARCH = "Mapa";
 const SAVED = "Moje działki";
@@ -56,12 +59,6 @@ export default function DashboardView({
     } finally {
       setBusy(false);
     }
-  };
-
-  const search = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const id = String(new FormData(e.currentTarget).get("parcelId")).trim();
-    run(async () => setParcel(parseParcel(await fetchGeometry(id))));
   };
 
   const save = (id: string) =>
@@ -136,12 +133,11 @@ export default function DashboardView({
         }`}
       >
         <div className={panel === SAVED ? "hidden" : "h-full"}>
-          <ParcelPanel
+          <ParcelAnalysisPanel
             email={email}
             parcelId={parcelId}
             onParcelIdChange={setParcelId}
             busy={busy}
-            onSubmit={search}
             onSave={save}
           />
         </div>

@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { DashboardView, type SavedParcel } from "@/features/dashboard";
+import { type SavedParcel } from "@/features/dashboard";
 import { logout } from "./actions";
+import DashboardView from "./DashboardView";
 
 export default async function DashboardPage({
   searchParams,
