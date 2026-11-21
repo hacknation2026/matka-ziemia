@@ -1,13 +1,10 @@
 "use client";
 
 import toast from "react-hot-toast";
-import { FaFacebook } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { createClient } from "@/lib/supabase/client";
 
-type Provider = "google" | "facebook";
-
-async function signIn(provider: Provider) {
+async function signIn(provider: "google") {
   const { error } = await createClient().auth.signInWithOAuth({
     provider,
     options: { redirectTo: `${window.location.origin}/auth/callback` },

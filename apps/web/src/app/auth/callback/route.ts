@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-// Powrót z OAuth (Google, Facebook) i z linku potwierdzającego e-mail.
+// Powrót z OAuth (Google) i z linku potwierdzającego e-mail.
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");

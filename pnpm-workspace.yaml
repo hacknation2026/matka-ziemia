@@ -23,6 +23,7 @@ catalog:
   jest-environment-jsdom: ^30.5.2
   leaflet: ^1.9.4
   prettier: ^3.9.10
+  proj4: ^2.23.0
   react-leaflet: ^5.0.0
   ts-node: ^10.9.2
   typescript: ^6.0.2

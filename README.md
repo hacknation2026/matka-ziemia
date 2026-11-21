@@ -8,7 +8,7 @@ Projekt Hacknation 2026.
 | -------------- | ---------------------------------------------------- | ----------------- |
 | Frontend + API | Next.js 16 (App Router), TypeScript, Tailwind CSS    | `apps/web`        |
 | Kod wspólny    | typy/stałe TypeScript                                | `packages/shared` |
-| Auth + baza    | Supabase (Auth: e-mail + hasło, Google, Facebook)    | –                 |
+| Auth + baza    | Supabase (Auth: e-mail + hasło, Google)              | –                 |
 | Hosting        | Vercel                                               | –                 |
 
 ## Wymagania
@@ -38,7 +38,8 @@ Skrypty z katalogu głównego: `pnpm dev | build | lint | test | format`.
    - Email – domyślnie włączony (potwierdzanie e-maila można wyłączyć na czas hackathonu),
    - Google – Client ID/Secret z Google Cloud Console; jako redirect URI w Google wpisz
      `https://<projekt>.supabase.co/auth/v1/callback`,
-   - Facebook – App ID/Secret z Meta for Developers; ten sam redirect URI Supabase.
+4. **SQL Editor**: uruchom migracje z `supabase/migrations/` (po kolei, wg nazwy pliku)
+   albo `npx supabase link --project-ref <id> && npx supabase db push`.
 
 ## Deploy na Vercel
 
