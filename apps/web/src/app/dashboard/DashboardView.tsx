@@ -8,6 +8,7 @@ import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
 import {
   AppBar,
+  ConfirmDialog,
   Rail,
   ReportsPanel,
   ReportView,
@@ -246,24 +247,28 @@ export default function DashboardView({
     }
   };
 
-  const remove = async (p: SavedParcel) => {
-    // raporty mają on delete cascade, więc znikają razem z działką
-    if (
-      !confirm(
-        `Usunąć działkę ${p.nazwa ?? p.dzialka_id} z Twoich działek? Jej raporty też zostaną usunięte.`,
-      )
-    )
-      return;
-    const { error } = await createClient()
-      .from("dzialki_uzytkownika")
-      .delete()
-      .eq("id", p.id);
+  // Usuwanie działki albo raportu — po potwierdzeniu w ConfirmDialog.
+  const [toDelete, setToDelete] = useState<
+    { parcel: SavedParcel } | { report: Report }
+  >();
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const [table, id, done] =
+      "parcel" in toDelete
+        ? // raporty mają on delete cascade, więc znikają razem z działką
+          ["dzialki_uzytkownika", toDelete.parcel.id, "Działka usunięta"]
+        : ["raporty", toDelete.report.id, "Raport usunięty"];
+    setDeleting(true);
+    const { error } = await createClient().from(table).delete().eq("id", id);
+    setDeleting(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success("Działka usunięta");
-    router.refresh();
+    setToDelete(undefined);
+    toast.success(done);
+    router.refresh(); // usunięty wiersz znika z listy (raport także z miejsca mapy)
   };
 
   // Po samouczku zapisujemy znacznik w koncie, żeby nie pokazywać go drugi raz
@@ -388,7 +393,7 @@ export default function DashboardView({
                   <SavedParcelsPanel
                     parcels={parcels}
                     onSelect={openSaved}
-                    onDelete={remove}
+                    onDelete={(parcel) => setToDelete({ parcel })}
                   />
                 </div>
                 <div className={section === REPORTS ? "md:h-full" : "hidden"}>
@@ -401,6 +406,7 @@ export default function DashboardView({
                       if (window.matchMedia("(width < 48rem)").matches)
                         setOpen(false);
                     }}
+                    onDelete={(report) => setToDelete({ report })}
                   />
                 </div>
                 {/* Pogoda montowana tylko, gdy jest otwarta: nie pobiera danych w tle */}
@@ -464,6 +470,32 @@ export default function DashboardView({
           />
         </div>
       </div>
+      <ConfirmDialog
+        open={!!toDelete}
+        title={
+          toDelete && "parcel" in toDelete
+            ? "Usunąć działkę?"
+            : "Usunąć raport?"
+        }
+        confirmLabel="Usuń"
+        busyLabel="Usuwam..."
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(undefined)}
+      >
+        {toDelete && "parcel" in toDelete ? (
+          <>
+            Działka <b>{toDelete.parcel.nazwa ?? toDelete.parcel.dzialka_id}</b>{" "}
+            zniknie z Twoich działek razem z jej raportami. Tej operacji nie
+            można cofnąć.
+          </>
+        ) : (
+          <>
+            Raport <b>{toDelete?.report.tresc.nazwa}</b> zostanie usunięty. Tej
+            operacji nie można cofnąć.
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

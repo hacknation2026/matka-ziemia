@@ -15,3 +15,4 @@ export { default as ReportView } from "./components/ReportView";
 export type { Report, ReportContent } from "./components/ReportsPanel";
 export { default as VerdictCard } from "./components/VerdictCard";
 export type { Verdict } from "./components/VerdictCard";
+export { default as ConfirmDialog } from "./components/ConfirmDialog";

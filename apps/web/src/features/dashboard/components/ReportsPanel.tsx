@@ -22,9 +22,15 @@ type Props = {
   /** Raport pokazany w miejscu mapy. */
   selectedId?: string;
   onSelect: (report: Report) => void;
+  onDelete: (report: Report) => void;
 };
 
-export default function ReportsPanel({ reports, selectedId, onSelect }: Props) {
+export default function ReportsPanel({
+  reports,
+  selectedId,
+  onSelect,
+  onDelete,
+}: Props) {
   return (
     <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
       {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
@@ -50,27 +56,56 @@ export default function ReportsPanel({ reports, selectedId, onSelect }: Props) {
             </p>
             {/* shortcut: jak w „Moich działkach” na telefonie przewija się sama lista; przy długiej liście — paginacja */}
             <ul className="flex flex-col gap-2 max-md:max-h-[45dvh] max-md:overflow-y-auto">
-              {reports.map(({ id, created_at, tresc }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-current={id === selectedId || undefined}
-                    onClick={() => onSelect({ id, created_at, tresc })}
-                    className="flex w-full flex-col rounded-[14px] bg-tile px-3.5 py-3 text-left transition hover:bg-leaf-soft aria-[current]:bg-leaf-soft"
+              {reports.map((report) => {
+                const { id, created_at, tresc } = report;
+                return (
+                  <li
+                    key={id}
+                    className={`flex items-center rounded-[14px] transition hover:bg-leaf-soft ${
+                      id === selectedId ? "bg-leaf-soft" : "bg-tile"
+                    }`}
                   >
-                    <span className="text-sm font-bold break-all tabular-nums">
-                      {tresc.nazwa}
-                    </span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px]">
-                      <VerdictDot cls={tresc.werdykt.class} />
-                      {tresc.werdykt.label}
-                    </span>
-                    <span className="text-[12.5px] text-muted">
-                      {tresc.uprawa} · dodano {formatDatePl(created_at)}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    <button
+                      type="button"
+                      aria-current={id === selectedId || undefined}
+                      onClick={() => onSelect(report)}
+                      className="flex min-w-0 flex-1 flex-col px-3.5 py-3 text-left"
+                    >
+                      <span className="text-sm font-bold break-all tabular-nums">
+                        {tresc.nazwa}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px]">
+                        <VerdictDot cls={tresc.werdykt.class} />
+                        {tresc.werdykt.label}
+                      </span>
+                      <span className="text-[12.5px] text-muted">
+                        {tresc.uprawa} · dodano {formatDatePl(created_at)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      title="Usuń raport"
+                      aria-label={`Usuń raport ${tresc.nazwa}`}
+                      onClick={() => onDelete(report)}
+                      className="mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-white hover:text-[#c8452e]"
+                    >
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

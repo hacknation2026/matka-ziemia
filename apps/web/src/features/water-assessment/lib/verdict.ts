@@ -14,13 +14,14 @@ export type DroughtClass =
   | "calkowita_regeneracja"
   | "brak_suszy";
 
+// Nazwy dla rolnika: 6 klas CDI na 5 stopni zagrożenia (obie regeneracje i brak suszy to brak zagrożenia
+// albo resztkowy stres roślin).
 export const DROUGHT_CLASS_LABELS: Record<DroughtClass, string> = {
-  alarm: "Alarm – brak opadów i rośliny reagują",
-  ostrzezenie: "Ostrzeżenie – brak opadów i nietypowo sucha gleba",
-  obserwacja: "Obserwacja – brakuje opadów",
-  czesciowa_regeneracja:
-    "Częściowa regeneracja – opady wróciły do normy, rośliny jeszcze nie",
-  calkowita_regeneracja: "Całkowita regeneracja – opady i rośliny w normie",
+  alarm: "Susza",
+  ostrzezenie: "Wysokie zagrożenie",
+  obserwacja: "Umiarkowane zagrożenie",
+  czesciowa_regeneracja: "Lekkie zagrożenie",
+  calkowita_regeneracja: "Brak suszy",
   brak_suszy: "Brak suszy",
 };
 
@@ -124,11 +125,11 @@ export function classifyDrought(i: VerdictInput): Verdict {
 
   if (i.sma === null) {
     notes.push(
-      "Brak SMA (brak bilansu gleby) – klasa „Ostrzeżenie” nie może zostać stwierdzona.",
+      "Brak SMA (brak bilansu gleby) – klasa „Wysokie zagrożenie” nie może zostać stwierdzona.",
     );
   }
   if (!plantsKnown) {
-    notes.push("Brak Z_VI – klasa „Alarm” nie może zostać stwierdzona.");
+    notes.push("Brak Z_VI – klasa „Susza” nie może zostać stwierdzona.");
   }
   return { class: cls, label: DROUGHT_CLASS_LABELS[cls], reasons, notes };
 }
