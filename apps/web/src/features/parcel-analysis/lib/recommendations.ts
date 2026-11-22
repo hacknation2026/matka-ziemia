@@ -9,11 +9,18 @@ import {
   type WaterResult,
 } from "@/features/parcel/water";
 import type { WaterAssessment } from "@/features/water-assessment";
+import {
+  contourAxisPl,
+  directionPl,
+  sidePl,
+  type TerrainResult,
+} from "@/features/parcel/terrain";
 
 // Etap III (kroki 11, 12b, 13 z teoria-wzory.pdf) w wersji z danych, które mamy:
-// JSON z /api/ocena-wodna, przyczyny z etapu II i odległości do wód (warstwa „water”, OSM).
-// shortcut: bez NMT (krok 11a) i bez przebiegów modelu z kroków 12/12a (efekt w dniach stresu,
-// ∆D mulczu); dojdą, gdy API je policzy. Progi i reguły – założenia [P] jak w docs.
+// JSON z /api/ocena-wodna, przyczyny z etapu II, odległości do wód (warstwa „water”, OSM)
+// i ukształtowanie terenu z NMT GUGiK (krok 11a, warstwa „terrain”).
+// shortcut: bez przebiegów modelu z kroków 6/12/12a (∆RO uprawy wzdłuż warstwic, efekt w dniach
+// stresu, ∆D mulczu); dojdą, gdy API je policzy. Progi i reguły – założenia [P] jak w docs.
 
 const BUFFER_M = 50; // ciek ≤ 50 m ⇒ strefa buforowa (krok 11)
 const DITCH_M = 100; // rów ≤ 100 m – wersja kroku 11 bez NMT („do rozważenia”)
@@ -21,6 +28,12 @@ const NO_WATER_M = 500; // brak cieków i rowów w 500 m ⇒ retencja tylko w gl
 const MODERATE_SUSCEPTIBILITY = 0.3; // susza w ≥ 3 z 10 lat ⇒ podatność co najmniej umiarkowana [P]
 const TYPICAL_TAW_MM = 186; // typowa gleba kat. III (krok 10)
 const NET_EFFICIENCY = 0.8; // sprawność deszczowania η, dolna wartość (krok 13d)
+const DAM_MIN_SHARE = 0.1; // zastawka ma sens, gdy podniesie wodę pod ≥ 10% działki [P]
+const LOW_LYING_M = -0.5; // działka ≥ 0,5 m poniżej otoczenia ⇒ zbiera wodę z okolicy [P]
+const HIGH_LYING_M = 1; // działka ≥ 1 m powyżej otoczenia ⇒ woda z niej ucieka [P]
+const STORM_MM = 30; // ulewa odniesienia z kroku 11a(b)
+// uprawy szerokorzędowe – na stoku najbardziej narażone na spływ i erozję
+const ROW_CROPS = ["kukurydza", "ziemniaki", "buraki-cukrowe"];
 
 // Okna nawodnień z tab. 8 e-poradnika (krok 13b), MM-DD. Jęczmień i ziemniaki – jak jare / późne.
 const WINTER_CEREAL: [string, string][] = [
@@ -68,6 +81,8 @@ export function recommend(
   causes: CausesResult,
   /** undefined – jeszcze się ładuje, null – nie udało się pobrać. */
   water: WaterResult | null | undefined,
+  /** Krok 11a z NMT; undefined – jeszcze się ładuje, null – nie udało się pobrać. */
+  terrain?: TerrainResult | null,
 ): RecommendationsResult {
   const items: Recommendation[] = [];
   const notes: string[] = [];
@@ -90,7 +105,27 @@ export function recommend(
         signal: `ciek ≤ ${BUFFER_M} m od działki`,
       });
     }
-    if (
+    const dam = terrain?.dam;
+    if (dam && freq && freq.p >= MODERATE_SUSCEPTIBILITY) {
+      // krok 11a(c): zasięg piętrzenia z wysokości działki nad rowem; Lg wg kategorii gleby
+      const light = mineral?.category === "I" || mineral?.category === "II";
+      const share = light ? dam.share_250 : dam.share_100;
+      const label = `${WATER_LABELS[dam.kind]}${dam.name ? ` ${dam.name}` : ""}`;
+      if (share >= DAM_MIN_SHARE) {
+        items.push({
+          group: "retencja",
+          title: "Zastawka na rowie",
+          text: `${label} jest ${num(dam.distance_m)} m od działki, a susza zdarzała się tu w ${freq.k} z ${freq.n} ostatnich lat. Zastawka piętrząca wodę o ok. 0,5 m podniosłaby poziom wody pod ok. ${Math.round(share * 100)}% działki – tę część, która leży nie wyżej niż ok. 0,9 m nad dnem rowu. To przybliżenie z NMT – do sprawdzenia w terenie i uzgodnienia ze spółką wodną (może wymagać zgody Wód Polskich).`,
+          signal: `ok. ${Math.round(share * 100)}% działki w zasięgu piętrzenia (NMT), susza w ${freq.k}/${freq.n} lat`,
+          tentative: true,
+        });
+      } else {
+        notes.push(
+          `${label} jest blisko, ale prawie cała działka leży za wysoko nad rowem (lub za daleko), żeby zastawka podniosła pod nią wodę.`,
+        );
+      }
+    } else if (
+      !terrain &&
       ditch &&
       ditch.distance_m <= DITCH_M &&
       freq &&
@@ -118,6 +153,43 @@ export function recommend(
         ? "Brak danych o ciekach i rowach – rekomendacje przy wodach pominięte."
         : "Dane o ciekach i rowach jeszcze się wczytują – rekomendacje przy wodach pojawią się za chwilę.",
     );
+  }
+  // --- Retencja na polu z NMT (krok 11a(b)) ---
+  const sloped = !!terrain && terrain.slope.class !== "plaski";
+  if (terrain) {
+    const dep = terrain.depressions[0];
+    if (dep) {
+      items.push({
+        group: "retencja",
+        title: "Oczko wodne lub miejsce zatrzymania wody",
+        text: `W ${sidePl(dep.side_deg)} części działki jest bezodpływowe zagłębienie (ok. ${num(dep.area_m2)} m², głębokość do ${num(dep.depth_max_m)} m). Mieści ok. ${num(dep.volume_m3)} m³ wody – tyle, ile spływa z ok. ${num(dep.volume_m3 / (STORM_MM / 1000) / 10_000)} ha przy ulewie ${STORM_MM} mm. Zostaw je jako miejsce okresowego zatrzymania wody (bez zasypywania i drenowania) albo pogłęb na oczko wodne. Sprawdź w terenie – oczko może wymagać uzgodnień.`,
+        signal: "zagłębienie ≥ 0,2 m i ≥ 100 m² na działce (NMT)",
+        tentative: true,
+      });
+    }
+    if (sloped && terrain.outflow) {
+      items.push({
+        group: "retencja",
+        title: "Pas zadarniony w miejscu odpływu",
+        text: `Najwięcej wody opuszcza działkę w jej ${sidePl(terrain.outflow.side_deg)} części – spływa tam woda z ok. ${num(terrain.outflow.catchment_m2 / 10_000)} ha. Pas trawy (co najmniej kilka metrów szerokości) albo niski próg ziemny w tym miejscu spowolni odpływ i zatrzyma glebę.`,
+        signal: `miejsce odpływu z działki (D8 na NMT), spadek ${num(terrain.slope.median_pct)}%`,
+      });
+    }
+    if (terrain.relative_m <= LOW_LYING_M) {
+      items.push({
+        group: "retencja",
+        title: "Nie przyspieszaj odpływu z obniżenia",
+        text: `Działka leży średnio ${num(-terrain.relative_m)} m niżej niż otoczenie, więc zbiera wodę spływającą z okolicy. Zamiast szybko ją odprowadzać (drenowanie, pogłębianie rowów), lepiej ją zatrzymać: odpływ regulowany, pozostawienie wilgotnych miejsc.`,
+        signal: `działka ${num(-terrain.relative_m)} m poniżej otoczenia (NMT)`,
+      });
+    } else if (terrain.relative_m >= HIGH_LYING_M) {
+      items.push({
+        group: "retencja",
+        title: "Woda spływa z działki",
+        text: `Działka leży średnio ${num(terrain.relative_m)} m wyżej niż otoczenie – woda z niej ucieka, a nie napływa. Najwięcej da zatrzymanie wody w samej glebie (próchnica, osłona gleby, zob. agrotechnika).`,
+        signal: `działka ${num(terrain.relative_m)} m powyżej otoczenia (NMT)`,
+      });
+    }
   }
   if (
     isCause("pogoda") &&
@@ -160,7 +232,17 @@ export function recommend(
           : "okres bez uprawy – gleba odkryta",
     });
   }
-  if (isCause("odplyw")) {
+  if (terrain && sloped && terrain.downslope_deg !== null) {
+    // krok 11a(a) → 12: uprawa wzdłuż warstwic
+    const steep = terrain.slope.class === "stok";
+    const rowCrop = ROW_CROPS.includes(a.inputs.crop.id);
+    items.push({
+      group: "agrotechnika",
+      title: "Uprawa wzdłuż warstwic",
+      text: `Teren opada na ${directionPl(terrain.downslope_deg)} (mediana spadku ${num(terrain.slope.median_pct)}%${terrain.slope.share_over_6 > 0 ? `, ${Math.round(terrain.slope.share_over_6 * 100)}% działki powyżej 6%` : ""}). Orz, siej i prowadź przejazdy w poprzek spadku, w kierunku ${contourAxisPl(terrain.downslope_deg)} – bruzdy zatrzymują wtedy wodę zamiast ją odprowadzać.${steep ? " Na takim stoku dodaj pasy trawy w poprzek spadku." : ""}${steep && rowCrop ? ` ${a.inputs.crop.label} długo zostawia odkrytą glebę – na stoku rozważ uprawę w pasach z roślinami okrywowymi albo inną uprawę na najbardziej stromej części.` : ""}`,
+      signal: `spadek ${num(terrain.slope.median_pct)}% (${steep ? "stok" : "teren umiarkowanie nachylony"}, NMT)`,
+    });
+  } else if (isCause("odplyw") && !terrain) {
     items.push({
       group: "agrotechnika",
       title: "Ogranicz spływ wody z pola",
@@ -201,8 +283,17 @@ export function recommend(
     }
   }
 
+  if (terrain === undefined) {
+    notes.push(
+      "Ukształtowanie terenu (NMT) jeszcze się wczytuje – rekomendacje terenowe pojawią się za chwilę.",
+    );
+  } else if (terrain === null) {
+    notes.push(
+      "Brak danych o ukształtowaniu terenu (NMT GUGiK) – rekomendacje terenowe pominięte.",
+    );
+  }
   notes.push(
-    "Nie liczymy jeszcze ukształtowania terenu (NMT) ani efektu działań w dniach stresu – te rekomendacje są ogólniejsze niż docelowo.",
+    "Nie liczymy jeszcze, ile wody rocznie zatrzyma uprawa wzdłuż warstwic (model CN) ani efektu działań w dniach stresu.",
   );
   return { items, notes };
 }

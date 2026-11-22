@@ -26,6 +26,8 @@ import { identifyCauses } from "../lib/causes";
 import { assessConfidence } from "../lib/confidence";
 import { recommend } from "../lib/recommendations";
 import type { WaterResult } from "@/features/parcel/water";
+import type { TerrainResult } from "@/features/parcel/terrain";
+import TerrainCard from "./TerrainCard";
 import WaterDistanceCard from "./WaterDistanceCard";
 
 /** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
@@ -101,11 +103,18 @@ export default function ParcelAnalysisPanel({
     parcel: ParcelPositions;
     data: WaterResult | null;
   }>();
-  // undefined – wody dla tej działki jeszcze się wczytują
+  const [terrain, setTerrain] = useState<{
+    parcel: ParcelPositions;
+    data: TerrainResult | null;
+  }>();
+  // undefined – wody / teren dla tej działki jeszcze się wczytują
   const waterData =
     result && water?.parcel === result.positions ? water.data : undefined;
+  const terrainData =
+    result && terrain?.parcel === result.positions ? terrain.data : undefined;
   const recommendations =
-    result && recommend(result.assessment, result.causes, waterData);
+    result &&
+    recommend(result.assessment, result.causes, waterData, terrainData);
   const busy = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -180,6 +189,7 @@ export default function ParcelAnalysisPanel({
         result.assessment,
         result.causes,
         waterData ?? null,
+        terrainData ?? null,
       ),
     });
     setReport(ok ? "added" : "idle");
@@ -223,7 +233,8 @@ export default function ParcelAnalysisPanel({
         </div>
       )}
       <WaterDistanceCard parcel={parcel} onLoaded={setWater} />
-      {/* raport zapisuje też odległość od wody, więc przycisk jest pod jej kartą */}
+      <TerrainCard parcel={parcel} onLoaded={setTerrain} />
+      {/* raport zapisuje też wody i teren, więc przycisk jest pod ich kartami */}
       {result && (
         <button
           type="button"
