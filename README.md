@@ -1,5 +1,17 @@
 # Matka Ziemia
 
+> [!WARNING]
+> **Limit zapytań Open-Meteo.** Darmowe API Open-Meteo ma limity zapytań na adres IP:
+> 600 na minutę, 5 000 na godzinę i 10 000 na dobę. Raport pobiera 10 lat danych pogodowych,
+> a Open-Meteo liczy takie zapytanie jako wiele wywołań. Po przekroczeniu limitu raport się nie wygeneruje
+> i pokaże błąd:
+>
+> `Brak danych meteorologicznych (Open-Meteo: Daily API request limit exceeded. Please try again tomorrow.)`
+>
+> (albo `Hourly …` / `Minutely …`). Przy uruchomieniu lokalnym liczy się IP Waszej sieci.
+> W sieci hackathonu wiele osób dzieli jedno IP, więc limit może być już wyczerpany.
+> **Przełączcie się wtedy na hotspot z telefonu** i wygenerujcie raport ponownie.
+
 Projekt Hacknation 2026, zadanie KOWR.
 
 - **Zespół:** Jakub Romanowski, Kacper Trznadel, Michał Kaźmierowski, Bartosz Osowicz, Bartosz Pacyga, Dorota Kasiłowska
