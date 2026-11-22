@@ -497,22 +497,25 @@ export default function ReportView({ report }: { report: Report }) {
               </ul>
             </>
           )}
-          <GroupLabel>Nawadnianie</GroupLabel>
-          {irrigation.length > 0 ? (
-            <ul className="flex flex-col gap-2.5">
-              {irrigation.map((r) => (
-                <RecCard key={r.title} r={r} water />
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-[18px] bg-[#e5f3fb] p-4 text-[12.5px] leading-snug break-inside-avoid">
-              <b className="block text-sm">Teraz nie trzeba nawadniać</b>
-              Rośliny nie są w stresie wodnym.
-              {podatnosc &&
-                podatnosc.riskiestMonths.length > 0 &&
-                ` W miesiącach ${podatnosc.riskiestMonths.join(" i ")} sprawdzaj działkę w Kropli raz w tygodniu.`}
-            </p>
-          )}
+          {/* etykieta i karta nawadniania razem – bez urwanego nagłówka na końcu strony */}
+          <div className="flex flex-col gap-2.5 break-inside-avoid">
+            <GroupLabel>Nawadnianie</GroupLabel>
+            {irrigation.length > 0 ? (
+              <ul className="flex flex-col gap-2.5">
+                {irrigation.map((r) => (
+                  <RecCard key={r.title} r={r} water />
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-[18px] bg-[#e5f3fb] p-4 text-[12.5px] leading-snug break-inside-avoid">
+                <b className="block text-sm">Teraz nie trzeba nawadniać</b>
+                Rośliny nie są w stresie wodnym.
+                {podatnosc &&
+                  podatnosc.riskiestMonths.length > 0 &&
+                  ` W miesiącach ${podatnosc.riskiestMonths.join(" i ")} sprawdzaj działkę w Kropli raz w tygodniu.`}
+              </p>
+            )}
+          </div>
           {rekomendacje.notes.map((n) => (
             <p key={n} className="text-[12px] leading-snug text-muted">
               {n}
