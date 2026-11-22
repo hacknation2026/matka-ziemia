@@ -76,10 +76,11 @@ const ITEMS: Item[] = [
 
 // Pozycja menu jak w pasku zakładek aplikacji mobilnej: ikona w „pigułce” + podpis.
 // Aktywna to bieżący panel (aria-current) albo włączony Pomocnik (aria-pressed).
+// data-guide-on: Matka Ziemia właśnie mówi o tej pozycji — ikona świeci pełną zielenią.
 const TAB =
-  "group flex flex-1 flex-col items-center gap-[3px] text-[11px] leading-tight font-semibold text-[#7c847d] transition hover:text-soil md:flex-none aria-[current=page]:text-leaf aria-pressed:text-leaf";
+  "group flex flex-1 flex-col items-center gap-[3px] text-[11px] leading-tight font-semibold text-[#7c847d] transition hover:text-soil md:flex-none aria-[current=page]:text-leaf aria-pressed:text-leaf data-guide-on:text-leaf";
 const PILL =
-  "grid h-[30px] w-[50px] place-items-center rounded-[15px] transition group-hover:bg-white group-aria-[current=page]:bg-leaf-soft group-aria-pressed:bg-leaf-soft";
+  "grid h-[30px] w-[50px] place-items-center rounded-[15px] transition group-hover:bg-white group-aria-[current=page]:bg-leaf-soft group-aria-pressed:bg-leaf-soft group-data-guide-on:bg-leaf! group-data-guide-on:text-white";
 
 // Menu: na telefonie pasek zakładek na dole ekranu, od md wąska kolumna po lewej
 // z awatarem (menu konta) na dole. Na telefonie awatar jest w górnym pasku (AppBar).
@@ -128,6 +129,7 @@ export default function Rail({
               key={item.label}
               type="button"
               aria-pressed={!!helperOpen}
+              data-guide={item.label}
               onClick={onHelperToggle}
               className={TAB}
             >
@@ -139,6 +141,7 @@ export default function Rail({
         const active = item.label === current;
         const props = {
           "aria-current": active ? ("page" as const) : undefined,
+          "data-guide": item.label,
           className: TAB,
         };
         if (item.panel && onToggle) {

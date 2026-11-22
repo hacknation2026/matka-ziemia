@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
@@ -36,6 +36,8 @@ type Props = {
   parcels: SavedParcel[];
   /** Panel otwarty na start (etykieta pozycji menu). */
   initialPanel: string;
+  /** Użytkownik widział już samouczek Matki Ziemi (user_metadata.samouczek). */
+  tourSeen: boolean;
 };
 
 // Pobiera obrys z /apidzialki; zwraca surowy JSON albo rzuca Error z komunikatem.
@@ -58,6 +60,7 @@ export default function DashboardView({
   logoutAction,
   parcels,
   initialPanel,
+  tourSeen,
 }: Props) {
   const router = useRouter();
   // Wybrana sekcja („Mapa” albo „Moje działki”) i to, czy jej panel jest rozwinięty.
@@ -66,8 +69,9 @@ export default function DashboardView({
   const [parcelId, setParcelId] = useState("");
   const [parcel, setParcel] = useState<ParcelPositions>();
   const [busy, setBusy] = useState(false);
-  // Matka Ziemia wita po wejściu; „Pomocnik” w menu ją chowa i pokazuje.
-  const [helperOpen, setHelperOpen] = useState(true);
+  // Matka Ziemia: przy pierwszym wejściu sama otwiera samouczek, potem jest schowana;
+  // „Pomocnik” w menu ją pokazuje (z pytaniami) i chowa.
+  const [helperOpen, setHelperOpen] = useState(false);
   // Ile pikseli mapy zasłania od dołu arkusz i jego pasek ze strzałką
   // (tylko na telefonie; na desktopie 0).
   const [sheetCover, setSheetCover] = useState(0);
@@ -186,6 +190,37 @@ export default function DashboardView({
     router.refresh();
   };
 
+  // Po samouczku zapisujemy znacznik w koncie, żeby nie pokazywać go drugi raz
+  // (także na innym urządzeniu). refreshSession: serwer czyta znacznik z tokenu,
+  // więc odświeżamy token od razu. Błąd nie przeszkadza w pracy, więc tylko go logujemy.
+  const markTourSeen = async () => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({
+      data: { samouczek: true },
+    });
+    if (error) {
+      console.warn("Nie zapisano samouczka w koncie:", error.message);
+      return;
+    }
+    await supabase.auth.refreshSession();
+  };
+
+  // Pogoda bez wybranej działki: pokazujemy ostatnią zapisaną (lista jest od najnowszej).
+  const lastSaved = useMemo(() => {
+    const p = parcels[0];
+    if (!p?.dzialki?.geometria) return undefined;
+    try {
+      return {
+        id: p.dzialka_id,
+        positions: parseParcel(JSON.stringify(p.dzialki.geometria)),
+      };
+    } catch {
+      return undefined;
+    }
+  }, [parcels]);
+  const weatherParcel = parcel ?? lastSaved?.positions;
+  const weatherParcelId = parcel ? parcelId : lastSaved?.id;
+
   const account = { name, email, logoutAction };
   const [title, subtitle] = HEADINGS[section] ?? DEFAULT_HEADING;
 
@@ -285,15 +320,25 @@ export default function DashboardView({
                     onDelete={remove}
                   />
                 </div>
-                <div className={section === WEATHER ? "md:h-full" : "hidden"}>
-                  <WeatherPanel parcel={parcel} parcelId={parcelId} />
-                </div>
+                {/* Pogoda montowana tylko, gdy jest otwarta: nie pobiera danych w tle */}
+                {section === WEATHER && (
+                  <div className="md:h-full">
+                    <WeatherPanel
+                      parcel={weatherParcel}
+                      parcelId={weatherParcelId}
+                      isFallback={!parcel && !!lastSaved}
+                      onChangeParcel={() => setSection(SAVED)}
+                      onEnterParcel={() => setSection(SEARCH)}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
           {/* isolate: warstwy Leafleta (z-index do 1000) nie wychodzą ponad arkusz i menu;
               dolne kontrolki (atrybucja) stoją nad arkuszem — z „!”, bo leaflet.css jest poza warstwami Tailwinda */}
           <main
+            data-guide="mapa"
             style={
               { "--sheet-cover": `${sheetCover}px` } as React.CSSProperties
             }
@@ -308,7 +353,23 @@ export default function DashboardView({
           className="pointer-events-none absolute inset-x-0 top-0 transition-[bottom] duration-300"
           style={{ bottom: open ? 0 : sheetHeaderH }}
         >
-          <MascotGuide open={helperOpen} onOpenChange={setHelperOpen} />
+          <MascotGuide
+            open={helperOpen}
+            onOpenChange={setHelperOpen}
+            tourSeen={tourSeen}
+            onTourDone={markTourSeen}
+            context={
+              section === SAVED
+                ? "moje"
+                : section === WEATHER
+                  ? weatherParcel
+                    ? "pogoda"
+                    : "pogoda-pusta"
+                  : parcel
+                    ? "dzialka"
+                    : "mapa"
+            }
+          />
         </div>
       </div>
     </div>

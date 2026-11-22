@@ -25,7 +25,15 @@ type Props = {
   parcel?: ParcelPositions;
   /** Numer działki do nagłówka. */
   parcelId?: string;
+  /** Pogoda jest dla ostatniej zapisanej działki, bo żadnej nie wybrano. */
+  isFallback?: boolean;
+  /** „Zmień” przy ostatniej zapisanej działce (otwiera „Moje działki”). */
+  onChangeParcel?: () => void;
+  /** „Wpisz numer działki” w pustym stanie (otwiera panel „Mapa”). */
+  onEnterParcel?: () => void;
 };
+
+type Point = { lat: number; lon: number };
 
 const sum = (xs: (number | null)[]) =>
   xs.reduce<number>((a, x) => a + (x ?? 0), 0);
@@ -42,42 +50,79 @@ const dayLabel = (iso: string, i: number) =>
         day: "numeric",
       });
 
-export default function WeatherPanel({ parcel, parcelId }: Props) {
-  // Wynik zapamiętujemy razem z działką, dla której go pobrano — stan
+export default function WeatherPanel({
+  parcel,
+  parcelId,
+  isFallback,
+  onChangeParcel,
+  onEnterParcel,
+}: Props) {
+  // Bez żadnej działki rolnik może pokazać pogodę dla miejsca, w którym jest.
+  const [here, setHere] = useState<Point>();
+  const [locating, setLocating] = useState(false);
+  const [geoError, setGeoError] = useState("");
+  // Pogoda dla działki, a gdy jej nie ma, dla lokalizacji.
+  const source: ParcelPositions | Point | undefined = parcel ?? here;
+
+  // Wynik zapamiętujemy razem ze źródłem, dla którego go pobrano — stan
   // „ładowania” wyliczamy, zamiast ustawiać go synchronicznie w efekcie.
   const [loaded, setLoaded] = useState<{
-    parcel: ParcelPositions;
+    source: ParcelPositions | Point;
     data?: Meteo;
     error?: string;
   }>();
 
   useEffect(() => {
-    if (!parcel) return;
+    if (!source) return;
     const controller = new AbortController();
     fetch("/api/layers/meteo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(getParcelMeta(parcel)),
+      body: JSON.stringify(
+        "lat" in source ? { centroid: source } : getParcelMeta(source),
+      ),
       signal: controller.signal,
     })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-        setLoaded({ parcel, data: body as Meteo });
+        setLoaded({ source, data: body as Meteo });
       })
       .catch((err) => {
-        if (controller.signal.aborted) return; // nowa działka
+        if (controller.signal.aborted) return; // nowe źródło
         setLoaded({
-          parcel,
+          source,
           error:
             err instanceof Error ? err.message : "Nie udało się pobrać pogody.",
         });
       });
     return () => controller.abort();
-  }, [parcel]);
+  }, [source]);
 
-  const current = loaded?.parcel === parcel ? loaded : undefined;
-  const loading = !!parcel && !current;
+  const locateMe = () => {
+    if (!("geolocation" in navigator)) {
+      setGeoError("Ta przeglądarka nie udostępnia lokalizacji.");
+      return;
+    }
+    setLocating(true);
+    setGeoError("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setHere({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+      },
+      () => {
+        setLocating(false);
+        setGeoError(
+          "Nie mam dostępu do lokalizacji. Zezwól na nią w przeglądarce albo wpisz numer działki.",
+        );
+      },
+      { timeout: 10000 },
+    );
+  };
+
+  const current = loaded?.source === source ? loaded : undefined;
+  const loading = !!source && !current;
   const daily = current?.data?.daily;
 
   // Open-Meteo zwraca 14 dni wstecz (past_days) + 7 dni prognozy.
@@ -98,16 +143,84 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
           Pogoda
         </h1>
         <p className="mt-px truncate text-[12.5px] text-muted">
-          {parcelId ? `Działka ${parcelId}` : "Warunki dla wybranej działki"}
+          {parcelId
+            ? `Działka ${parcelId}`
+            : here
+              ? "Twoja lokalizacja"
+              : "Warunki dla Twojego pola"}
         </p>
       </header>
 
       <div className="flex-1 p-5 max-md:px-[18px] max-md:pt-0 md:overflow-y-auto">
-        {!parcel ? (
-          <p className="rounded-[20px] bg-tile p-4 text-sm text-muted">
-            Najpierw wybierz działkę — wpisz jej numer w panelu „Mapa” albo
-            kliknij ją w „Moich działkach”.
-          </p>
+        {isFallback && parcel && (
+          <div className="mb-4 flex items-center gap-3 rounded-2xl bg-leaf-soft px-4 py-3 text-[13px]">
+            <span className="min-w-0 flex-1">
+              <b className="block text-[13.5px]">Ostatnia zapisana działka</b>
+              Nie wybrano działki, więc pokazuję tę.
+            </span>
+            {onChangeParcel && (
+              <button
+                type="button"
+                onClick={onChangeParcel}
+                className="shrink-0 font-bold text-leaf-2 hover:underline"
+              >
+                Zmień
+              </button>
+            )}
+          </div>
+        )}
+        {!source ? (
+          <div
+            data-guide="pusta"
+            className="flex flex-col items-center gap-3 rounded-[20px] bg-tile px-5 py-6 text-center"
+          >
+            <span className="grid size-14 place-items-center rounded-full bg-leaf-soft text-leaf-2">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2" />
+              </svg>
+            </span>
+            <p className="text-base font-semibold">
+              Pokażę pogodę dla Twojego pola
+            </p>
+            <p className="text-sm text-muted">
+              Nie masz jeszcze zapisanych działek. Wpisz numer działki albo
+              sprawdź pogodę tam, gdzie jesteś.
+            </p>
+            <button
+              type="button"
+              onClick={locateMe}
+              disabled={locating}
+              className="btn w-full"
+            >
+              {locating
+                ? "Szukam Twojej lokalizacji..."
+                : "Użyj mojej lokalizacji"}
+            </button>
+            {onEnterParcel && (
+              <button
+                type="button"
+                onClick={onEnterParcel}
+                className="btn-ghost w-full"
+              >
+                Wpisz numer działki
+              </button>
+            )}
+            {geoError && (
+              <p role="alert" className="text-sm text-[#c8452e]">
+                {geoError}
+              </p>
+            )}
+          </div>
         ) : loading ? (
           <p className="rounded-[20px] bg-tile p-4 text-sm text-muted">
             Pobieram dane pogodowe...
@@ -121,7 +234,7 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            <section className="rounded-[20px] bg-tile p-4">
+            <section data-guide="teraz" className="rounded-[20px] bg-tile p-4">
               <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
                 Teraz
               </h2>
@@ -140,7 +253,10 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
             </section>
 
             {past && balance !== undefined && (
-              <section className="rounded-[20px] bg-tile p-4">
+              <section
+                data-guide="bilans"
+                className="rounded-[20px] bg-tile p-4"
+              >
                 <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
                   Bilans wody — 14 dni
                 </h2>
@@ -174,7 +290,10 @@ export default function WeatherPanel({ parcel, parcelId }: Props) {
             )}
 
             {daily && (
-              <section className="rounded-[20px] bg-tile p-4">
+              <section
+                data-guide="prognoza"
+                className="rounded-[20px] bg-tile p-4"
+              >
                 <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
                   Prognoza 7 dni
                 </h2>

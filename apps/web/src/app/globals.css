@@ -138,17 +138,39 @@ body .leaflet-bar a:hover {
   background: var(--color-rail);
 }
 
-/* Karaoke w dymku Matki Ziemi */
-.karaoke span {
-  color: #a9b3aa;
-  transition: color 0.12s;
+/* Matka Ziemia mówi o jednym elemencie (data-guide): on zostaje wyraźny,
+   reszta lekko przygasa. Bez ramek i obwódek. */
+[data-guide] {
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
 }
-.karaoke span.said {
+/* :has — nie przygaszamy elementu, w którym siedzi ten omawiany
+   (np. „Zapisz działkę” w wierszu z numerem działki), bo zgasłby razem z nim. */
+html[data-guide-focus]
+  [data-guide]:not([data-guide-on]):not(:has([data-guide-on])) {
+  opacity: 0.3;
+}
+html[data-guide-focus] main[data-guide]:not([data-guide-on]) {
+  opacity: 1;
+  filter: brightness(0.55) saturate(0.7);
+}
+/* Ikony (zakładki menu, przycisk „Zapisz działkę”) dodatkowo świecą się na zielono:
+   klasy data-guide-on:* w Rail i ParcelPanel. */
+
+/* Karaoke w dymku Matki Ziemi: cały tekst widać od razu,
+   a słowo, które właśnie mówi, świeci się na zielono. */
+.karaoke span {
   color: var(--color-soil);
+  border-radius: 4px;
+  transition:
+    color 0.12s,
+    background-color 0.12s;
 }
 .karaoke span.on {
-  color: var(--color-soil);
-  background: linear-gradient(transparent 62%, rgb(31 157 80 / 0.28) 62%);
+  color: #fff;
+  background: var(--color-leaf);
+  box-shadow: 0 0 0 2px var(--color-leaf);
 }
 
 @media (prefers-reduced-motion: reduce) {

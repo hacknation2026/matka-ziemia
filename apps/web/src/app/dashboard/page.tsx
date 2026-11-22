@@ -37,6 +37,8 @@ export default async function DashboardPage({
             ? "Pogoda"
             : "Mapa"
       }
+      // znacznik w danych konta: nowe konto go nie ma, więc zobaczy samouczek
+      tourSeen={data.claims.user_metadata?.samouczek === true}
     />
   );
 }
