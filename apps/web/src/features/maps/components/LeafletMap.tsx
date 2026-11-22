@@ -11,8 +11,15 @@ import {
   type TileLayer as LeafletTileLayer,
 } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { MapContainer, Polygon, TileLayer, useMap } from "react-leaflet";
+import {
+  MapContainer,
+  Polygon,
+  Polyline,
+  TileLayer,
+  useMap,
+} from "react-leaflet";
 import type { ParcelPositions } from "../lib/parcel";
+import { POLAND_OUTLINE } from "../lib/polandOutline";
 import { minZoomForCoverage } from "../lib/zoom";
 
 // Esri World Imagery — zdjęcia lotnicze i satelitarne całego świata, bez klucza API.
@@ -93,7 +100,7 @@ function LimitZoomOut({ bounds }: { bounds: LatLngBounds }) {
 // Esri wymaga widocznego przypisania źródła zdjęć, więc go nie usuwamy, tylko zwijamy
 // do małego „©” w lewym dolnym rogu (prawy zajmuje Matka Ziemia); tekst po kliknięciu.
 const ATTRIBUTION =
-  "Zdjęcia © Esri — źródło: Esri, Maxar, Earthstar Geographics i GIS User Community";
+  "Zdjęcia © Esri — źródło: Esri, Maxar, Earthstar Geographics i GIS User Community · obrys Polski: Natural Earth";
 
 function CompactAttribution() {
   const [open, setOpen] = useState(false);
@@ -221,6 +228,12 @@ export default function LeafletMap({
       className={className}
     >
       <BufferedTileLayer bufferTiles={2} />
+      {/* obrys lądu Polski (bez wód terytorialnych); nieklikalny, pod obrysem działki */}
+      <Polyline
+        positions={[...POLAND_OUTLINE, POLAND_OUTLINE[0]]}
+        interactive={false}
+        pathOptions={{ color: "#ff2d87", weight: 2.5, opacity: 0.9 }}
+      />
       <InvalidateOnResize />
       <LimitZoomOut bounds={INITIAL_BOUNDS} />
       <ResetViewButton bounds={INITIAL_BOUNDS} />
