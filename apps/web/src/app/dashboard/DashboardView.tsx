@@ -468,10 +468,10 @@ export default function DashboardView({
             )}
           </main>
         </div>
-        {/* Wybór działki w prawym górnym rogu; na desktopie nad mapą, na telefonie pod górnym paskiem.
+        {/* Wybór działki w prawym górnym rogu mapy — tylko na desktopie (na telefonie działki są w zakładce „Działki”).
             Nad otwartym raportem go nie ma — zasłaniałby tytuł, a raport i tak nie pokazuje mapy. */}
         <div
-          className={`pointer-events-none absolute inset-y-0 right-0 left-0 transition-[left] duration-300 ${
+          className={`pointer-events-none absolute inset-y-0 right-0 left-0 transition-[left] max-md:hidden duration-300 ${
             open ? "md:left-[360px]" : "md:left-0"
           } ${shownReport ? "hidden" : ""}`}
         >
