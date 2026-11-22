@@ -159,6 +159,7 @@ export default function ParcelAnalysisPanel({
       przyczyny: result.causes,
       pewnosc: result.confidence,
       // brak wyniku wód w chwili zapisu traktujemy jak brak danych (w raporcie nie ma „wczytuje się”)
+      wody: waterData ?? undefined,
       rekomendacje: recommend(
         result.assessment,
         result.causes,

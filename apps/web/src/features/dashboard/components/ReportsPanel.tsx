@@ -1,3 +1,4 @@
+import type { WaterResult } from "@/features/parcel/water";
 import { formatDatePl } from "@/lib/formatDate";
 import type { CausesResult } from "./CausesList";
 import type { Confidence } from "./ConfidenceInfo";
@@ -18,6 +19,8 @@ export type ReportContent = {
   pewnosc?: Confidence;
   /** Brak w raportach zapisanych przed dodaniem etapu III. */
   rekomendacje?: RecommendationsResult;
+  /** Najbliższe wody (OSM); brak, gdy nie wczytały się przed zapisem. */
+  wody?: WaterResult;
 };
 
 export type Report = {

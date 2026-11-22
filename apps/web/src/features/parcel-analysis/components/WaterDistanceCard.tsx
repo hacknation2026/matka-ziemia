@@ -3,18 +3,8 @@
 import { useEffect, useState } from "react";
 import type { ParcelPositions } from "@/features/maps";
 import { fetchParcelLayer } from "@/features/parcel/ParcelMap";
-import {
-  WATER_KINDS,
-  WATER_LABELS,
-  type WaterResult,
-} from "@/features/parcel/water";
-
-const formatDistance = (m: number) =>
-  m === 0
-    ? "na działce"
-    : m < 1000
-      ? `${m} m`
-      : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+import { WaterList } from "@/features/dashboard";
+import type { WaterResult } from "@/features/parcel/water";
 
 // Odległość od krawędzi działki do najbliższej rzeki, rowu, jeziora itd. (dane OSM).
 export default function WaterDistanceCard({
@@ -55,13 +45,6 @@ export default function WaterDistanceCard({
 
   if (!parcel) return null;
   const current = loaded?.parcel === parcel ? loaded : undefined;
-  const found = current?.data
-    ? WATER_KINDS.flatMap((k) => {
-        const w = current.data?.nearest[k];
-        return w ? [{ kind: k, ...w }] : [];
-      })
-    : [];
-
   return (
     <section className="mt-3 rounded-[20px] bg-tile p-4">
       <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
@@ -75,33 +58,8 @@ export default function WaterDistanceCard({
         <p role="alert" className="mt-2 text-sm text-[#c8452e]">
           {current.error}
         </p>
-      ) : found.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">
-          Brak wód w promieniu {formatDistance(current.data?.radius_m ?? 0)} od
-          działki.
-        </p>
       ) : (
-        <ul className="mt-2 flex flex-col divide-y divide-line text-sm">
-          {found.map((w) => (
-            <li key={w.kind} className="flex items-baseline gap-3 py-2">
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold">{WATER_LABELS[w.kind]}</span>
-                {w.name && (
-                  <span className="block truncate text-[12.5px] text-muted">
-                    {w.name}
-                  </span>
-                )}
-              </span>
-              <span
-                className={`shrink-0 font-semibold tabular-nums ${
-                  w.distance_m === 0 ? "text-leaf" : ""
-                }`}
-              >
-                {formatDistance(w.distance_m)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        current.data && <WaterList data={current.data} />
       )}
       <p className="mt-2 text-[11px] text-muted">
         Od krawędzi działki · dane © OpenStreetMap, OpenFreeMap
