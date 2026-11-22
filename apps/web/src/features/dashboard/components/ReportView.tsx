@@ -495,7 +495,10 @@ export default function ReportView({ report }: { report: Report }) {
           <p
             className={`text-[26px] leading-tight font-extrabold tracking-tight ${level.ink}`}
           >
-            {werdykt.label} suszą
+            {/* „suszą” tylko po „… zagrożenie”; „Susza” i „Brak suszy” są pełne */}
+            {werdykt.label.endsWith("zagrożenie")
+              ? `${werdykt.label} suszą`
+              : werdykt.label}
           </p>
           <p className="text-[14px] font-semibold">{level.stan}</p>
           <p className="text-[15px] leading-snug">
