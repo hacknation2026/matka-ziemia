@@ -104,20 +104,6 @@ const MONTH_SHORT = [
   "lis",
   "gru",
 ];
-const MONTH_NUM: Record<string, number> = {
-  styczeń: 1,
-  luty: 2,
-  marzec: 3,
-  kwiecień: 4,
-  maj: 5,
-  czerwiec: 6,
-  lipiec: 7,
-  sierpień: 8,
-  wrzesień: 9,
-  październik: 10,
-  listopad: 11,
-  grudzień: 12,
-};
 
 // Termin zależy od rodzaju zabiegu, nie od danych – stała mapa po tytule rady
 // (tytuły z features/parcel-analysis/lib/recommendations.ts). [od, do] to miesiące 1–12;
@@ -136,9 +122,37 @@ const MONTHS_BY_TITLE: Record<string, [number, number] | "teraz"> = {
   "Rozważ inną uprawę w kolejnym sezonie": [7, 8],
 };
 
-// Miesiące od miesiąca analizy przez kolejne 12 (oś kalendarza).
-const axisFrom = (start: number) =>
-  Array.from({ length: 12 }, (_, i) => ((start - 1 + i) % 12) + 1);
+// Kalendarz: rady ułożone w pory roku. „Teraz” = rada, której miesiące obejmują
+// miesiąc analizy (tak samo jak plakietka na karcie); pozostałe trafiają do swojej pory.
+type When = "teraz" | "wiosna" | "po_zniwach" | "przed_siewem";
+
+const WHEN_LABEL: Record<When, string> = {
+  teraz: "Teraz",
+  wiosna: "Wiosna",
+  po_zniwach: "Po żniwach",
+  przed_siewem: "Przed siewem",
+};
+
+const SEASON_BY_TITLE: Record<string, Exclude<When, "teraz">> = {
+  "Zastawka na rowie": "wiosna",
+  "Pas zieleni wzdłuż cieku": "wiosna",
+  "Pas zadarniony w miejscu odpływu": "wiosna",
+  "Odpływ regulowany i ochrona torfu": "wiosna",
+  "Oczko wodne lub miejsce zatrzymania wody": "po_zniwach",
+  "Zwiększ pojemność wodną gleby": "po_zniwach",
+  "Osłoń glebę": "po_zniwach",
+  "Uprawa wzdłuż warstwic": "po_zniwach",
+  "Ogranicz spływ wody z pola": "po_zniwach",
+  "Rozważ inną uprawę w kolejnym sezonie": "przed_siewem",
+};
+
+const CALENDAR: When[] = ["teraz", "wiosna", "po_zniwach", "przed_siewem"];
+
+const whenOf = (r: Recommendation, now: number): When | null => {
+  const ms = monthsOf(r, now);
+  if (!ms) return null;
+  return ms.includes(now) ? "teraz" : (SEASON_BY_TITLE[r.title] ?? null);
+};
 
 const monthsOf = (r: Recommendation, now: number): number[] | null => {
   const m = MONTHS_BY_TITLE[r.title];
@@ -362,12 +376,11 @@ export default function ReportView({ report }: { report: Report }) {
   const months = podatnosc?.monthlyStressShare ?? [];
   const maxShare = Math.max(0, ...months.map((m) => m.share));
   const risky = new Set(podatnosc?.riskiestMonths ?? []);
-  const riskyNums = new Set([...risky].map((n) => MONTH_NUM[n]));
   const now = Number(data_analizy.slice(5, 7));
-  const axis = axisFrom(now);
-  const planned = recs
-    .map((r) => ({ r, ms: monthsOf(r, now) }))
-    .filter((x): x is { r: Recommendation; ms: number[] } => x.ms !== null);
+  const calendar = CALENDAR.map((w) => ({
+    w,
+    items: recs.filter((r) => whenOf(r, now) === w),
+  })).filter((c) => c.items.length > 0);
   const history =
     years.length > 0
       ? `${years[0].year}–${years[years.length - 1].year}`
@@ -717,93 +730,41 @@ export default function ReportView({ report }: { report: Report }) {
         </Section>
       )}
 
-      {/* 4. kalendarz: 12 miesięcy od miesiąca analizy, tło = ryzyko suszy */}
-      {(planned.length > 0 || riskyNums.size > 0) && (
+      {/* 4. kalendarz – te same rady ułożone po kolei w roku */}
+      {calendar.length > 0 && (
         <Section
           id="kalendarz"
           n={4}
           title="Twój kalendarz"
-          lead="Najbliższe 12 miesięcy. Kliknij pracę, żeby przejść do jej opisu."
+          lead="To samo co wyżej, ułożone po kolei w roku."
           className="break-inside-avoid"
         >
-          <div className="overflow-x-auto rounded-[18px] bg-tile p-4">
-            <div className="grid min-w-[560px] grid-cols-[190px_repeat(12,1fr)] gap-y-1.5 text-[11.5px]">
-              <span />
-              {axis.map((m, i) => (
-                <span
-                  key={m}
-                  className={`text-center ${i === 0 ? "font-bold text-leaf" : "text-muted"}`}
+          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
+            {calendar.map(({ w, items }) => (
+              <li
+                key={w}
+                className={`border-t-[3px] pt-2 text-[12.5px] ${w === "teraz" ? "border-leaf" : "border-line"}`}
+              >
+                <p
+                  className={`mb-1 text-[11.5px] font-bold tracking-[0.05em] uppercase ${w === "teraz" ? "text-leaf" : "text-muted"}`}
                 >
-                  {MONTH_SHORT[m - 1]}
-                  {i === 0 && <span className="block text-[10px]">dziś</span>}
-                </span>
-              ))}
-
-              {riskyNums.size > 0 && (
-                <>
-                  <span className="pr-2 font-semibold text-[#9a3412]">
-                    Ryzyko suszy
-                  </span>
-                  {axis.map((m) => (
-                    <span
-                      key={m}
-                      className="mx-px h-5 self-center rounded-sm"
-                      style={{
-                        background: riskyNums.has(m) ? C_RISK : "transparent",
-                      }}
-                    />
+                  {WHEN_LABEL[w]}
+                </p>
+                <ul className="list-disc pl-4">
+                  {items.map((r) => (
+                    <li key={r.title}>
+                      <a
+                        href={`#${slug(r.title)}`}
+                        className="text-inherit hover:underline"
+                      >
+                        {r.title}
+                      </a>
+                    </li>
                   ))}
-                </>
-              )}
-              {podatnosc && (
-                <>
-                  <span className="pr-2 text-muted">Okres wrażliwy uprawy</span>
-                  {axis.map((m) => {
-                    const s = Number(
-                      podatnosc.sensitivePeriod.start.slice(3, 5),
-                    );
-                    const e = Number(podatnosc.sensitivePeriod.end.slice(3, 5));
-                    return (
-                      <span
-                        key={m}
-                        className="mx-px h-5 self-center rounded-sm"
-                        style={{
-                          background:
-                            m >= s && m <= e ? "#d6dccf" : "transparent",
-                        }}
-                      />
-                    );
-                  })}
-                </>
-              )}
-
-              {planned.map(({ r, ms }) => (
-                <a
-                  key={r.title}
-                  href={`#${slug(r.title)}`}
-                  className="contents"
-                >
-                  <span className="self-center pr-2 font-semibold leading-tight text-soil hover:underline">
-                    {r.title}
-                  </span>
-                  {axis.map((m) => (
-                    <span
-                      key={m}
-                      className="mx-px h-5 self-center rounded-sm"
-                      style={{
-                        background: ms.includes(m) ? "#1f9d50" : "transparent",
-                      }}
-                    />
-                  ))}
-                </a>
-              ))}
-            </div>
-            <p className="mt-3 flex flex-wrap gap-4 text-[11.5px] text-muted">
-              <Swatch color="#1f9d50">kiedy wykonać pracę</Swatch>
-              <Swatch color={C_RISK}>miesiące największego ryzyka suszy</Swatch>
-              <Swatch color="#d6dccf">okres wrażliwy uprawy</Swatch>
-            </p>
-          </div>
+                </ul>
+              </li>
+            ))}
+          </ol>
         </Section>
       )}
 
