@@ -178,3 +178,21 @@ html[data-guide-focus] main[data-guide]:not([data-guide-on]) {
     transition: none;
   }
 }
+
+/* Wydruk / PDF raportu: gdy na stronie jest [data-print] (ReportView), drukujemy tylko jego.
+   Przodkowie raportu tracą stałą wysokość i overflow, żeby długi raport szedł na kolejne strony. */
+@media print {
+  html:has([data-print]),
+  body:has([data-print]),
+  body:has([data-print]) :has([data-print]) {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body:has([data-print])
+    :not(:has([data-print])):not([data-print]):not([data-print] *) {
+    display: none !important;
+  }
+}

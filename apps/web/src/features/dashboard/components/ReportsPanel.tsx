@@ -1,8 +1,10 @@
 import type { WaterResult } from "@/features/parcel/water";
+import type { DataSource } from "@/features/water-assessment";
 import { formatDatePl } from "@/lib/formatDate";
 import type { CausesResult } from "./CausesList";
 import type { Confidence } from "./ConfidenceInfo";
 import type { RecommendationsResult } from "./RecommendationsList";
+import type { Susceptibility } from "./SusceptibilityInfo";
 import { VerdictDot, type Verdict } from "./VerdictCard";
 
 /** Kolumna raporty.tresc: etapy I (werdykt), II (przyczyny), III (rekomendacje), IV (pewność). */
@@ -21,6 +23,15 @@ export type ReportContent = {
   rekomendacje?: RecommendationsResult;
   /** Najbliższe wody (OSM); brak, gdy nie wczytały się przed zapisem. */
   wody?: WaterResult;
+  // Pola niżej (pkt 3.3.4–5 zadania) – brak w raportach zapisanych przed ich dodaniem.
+  podatnosc?: Susceptibility;
+  /** Źródła danych z datą pobrania. */
+  zrodla?: DataSource[];
+  /** Kiedy policzono ocenę (ISO). */
+  obliczono?: string;
+  /** Czego brakowało w danych (pole `missing` z oceny). */
+  braki?: string[];
+  ograniczenia?: string[];
 };
 
 export type Report = {

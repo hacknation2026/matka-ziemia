@@ -5,6 +5,7 @@ import {
   CausesList,
   ConfidenceInfo,
   RecommendationsList,
+  SusceptibilityInfo,
   ParcelPanel,
   VerdictCard,
   type CausesResult,
@@ -151,6 +152,7 @@ export default function ParcelAnalysisPanel({
   const addReport = async () => {
     if (!result) return;
     setReport("adding");
+    const { susceptibility } = result.assessment.steps;
     const ok = await onAddReport({
       dzialka_id: result.params.id,
       uprawa: result.params.crop,
@@ -160,6 +162,19 @@ export default function ParcelAnalysisPanel({
       pewnosc: result.confidence,
       // brak wyniku wód w chwili zapisu traktujemy jak brak danych (w raporcie nie ma „wczytuje się”)
       wody: waterData ?? undefined,
+      podatnosc: susceptibility
+        ? {
+            frequency: susceptibility.frequency,
+            kbwFrequency: susceptibility.kbwFrequency,
+            riskiestMonths: susceptibility.riskiestMonths,
+            sensitivePeriod: susceptibility.sensitivePeriod,
+            eventCriterion: susceptibility.eventCriterion,
+          }
+        : undefined,
+      zrodla: result.assessment.sources,
+      obliczono: result.assessment.inputs.computedAt,
+      braki: result.assessment.missing,
+      ograniczenia: result.assessment.limitations,
       rekomendacje: recommend(
         result.assessment,
         result.causes,
@@ -187,6 +202,11 @@ export default function ParcelAnalysisPanel({
           </p>
           <VerdictCard verdict={result.verdict} />
           <ConfidenceInfo value={result.confidence} />
+          {result.assessment.steps.susceptibility && (
+            <SusceptibilityInfo
+              value={result.assessment.steps.susceptibility}
+            />
+          )}
           <h3 className="mt-1 text-sm font-bold">Przyczyny</h3>
           <CausesList result={result.causes} />
           <h3 className="mt-1 text-sm font-bold">Rekomendacje</h3>

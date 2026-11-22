@@ -22,6 +22,8 @@ import {
 
 const WMS_URL = "https://sgeo.iung.pl/geoserver/Susza/wms";
 const WCS_URL = "https://sgeo.iung.pl/geoserver/Susza/wcs";
+// Link w raporcie: strona mapy dla ludzi, a nie adres usługi (WCS/WMS bez parametrów zwraca błąd).
+const SOURCE_PAGE = "https://susza.iung.pulawy.pl/mapa-kategorii/";
 const LAYER = "Susza:katgl_landuse2024";
 const COVERAGE_ID = "Susza__katgl_landuse2024";
 const SOURCE = "IUNG-PIB";
@@ -268,7 +270,7 @@ export async function fetchIungSoil(
       coverage: { shares, pixels, method: "wcs" },
       source: {
         name: SOURCE_NAME,
-        url: WCS_URL,
+        url: SOURCE_PAGE,
         retrievedAt,
         detail: `cała działka (WCS, ${pixels} pikseli): kod dominujący ${code ?? "brak"}, udziały ${JSON.stringify(shares)}`,
       },
@@ -285,7 +287,7 @@ export async function fetchIungSoil(
       },
       source: {
         name: SOURCE_NAME,
-        url: WMS_URL,
+        url: SOURCE_PAGE,
         retrievedAt,
         detail: `punkt ${centroid.lat.toFixed(5)}°N ${centroid.lon.toFixed(5)}°E (WCS niedostępny), kod ${code ?? "brak"}`,
       },

@@ -20,6 +20,8 @@ export type { Cause, CausesResult } from "./components/CausesList";
 export { default as ConfidenceInfo } from "./components/ConfidenceInfo";
 export { default as RecommendationsList } from "./components/RecommendationsList";
 export { default as WaterList } from "./components/WaterList";
+export { default as SusceptibilityInfo } from "./components/SusceptibilityInfo";
+export type { Susceptibility } from "./components/SusceptibilityInfo";
 export type {
   Recommendation,
   RecommendationsResult,

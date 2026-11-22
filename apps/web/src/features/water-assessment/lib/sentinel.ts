@@ -369,7 +369,7 @@ export async function fetchVegetationIndices(
     notes,
     source: {
       name: "Sentinel-2 L2A (Copernicus) – Earth Search STAC (Element 84), pasma B04, B08, B8A, B11, SCL",
-      url: STAC_URL,
+      url: "https://element84.com/earth-search/", // strona katalogu, nie endpoint STAC
       retrievedAt: new Date().toISOString(),
       detail: `zdjęcie bieżące: ${current?.date ?? "brak"}; lata odniesienia: ${history.map((h) => h.date.slice(0, 4)).join(", ") || "brak"}`,
     },
