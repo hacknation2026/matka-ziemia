@@ -1,103 +1,193 @@
-type Props = {
-  /** Akcja wylogowania z app/dashboard (server action). */
-  logoutAction: () => Promise<void>;
+"use client";
+
+import Link, { useLinkStatus } from "next/link";
+import AccountMenu, { type AccountProps } from "./AccountMenu";
+import AppMark from "./AppMark";
+
+type Props = AccountProps & {
+  /** Etykieta aktywnej pozycji menu. */
+  current?: string;
+  /** Na dashboardzie: pozycje z `panel` rozwijają/zwijają boczny panel zamiast nawigować. */
+  onToggle?: (label: string) => void;
+  /** Na dashboardzie: „Pomocnik” pokazuje/chowa Matkę Ziemię. */
+  helperOpen?: boolean;
+  onHelperToggle?: () => void;
 };
 
-const ITEMS = [
+type Item = {
+  label: string;
+  /** Krótszy podpis w pasku zakładek na telefonie. */
+  short?: string;
+  href?: string;
+  panel?: boolean;
+  helper?: boolean;
+  icon: React.ReactNode;
+};
+
+// Ikony jak w pasku zakładek aplikacji mobilnej.
+const ITEMS: Item[] = [
   {
     label: "Mapa",
-    current: true,
-    icon: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />,
+    href: "/dashboard",
+    panel: true,
+    icon: <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />,
   },
   {
     label: "Moje działki",
+    short: "Działki",
+    href: "/dashboard?panel=dzialki",
+    panel: true,
     icon: (
       <>
-        <rect x="3" y="3" width="8" height="8" rx="2" />
-        <rect x="13" y="3" width="8" height="8" rx="2" />
-        <rect x="3" y="13" width="8" height="8" rx="2" />
-        <rect x="13" y="13" width="8" height="8" rx="2" />
+        <rect x="4" y="4" width="7" height="7" rx="1.5" />
+        <rect x="13" y="4" width="7" height="7" rx="1.5" />
+        <rect x="4" y="13" width="7" height="7" rx="1.5" />
+        <rect x="13" y="13" width="7" height="7" rx="1.5" />
       </>
     ),
   },
   {
     label: "Pogoda",
+    href: "/dashboard?panel=pogoda",
+    panel: true,
     icon: (
-      <path d="M7 17h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 17zM9 20l-1 2M13 20l-1 2M17 20l-1 2" />
+      <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2" />
     ),
   },
   {
     label: "Raporty",
-    icon: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
+    icon: (
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" />
+    ),
+  },
+  {
+    label: "Pomocnik",
+    // poza dashboardem prowadzi tam, gdzie Matka Ziemia jest widoczna
+    href: "/dashboard",
+    helper: true,
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M7.5 8.5c2-1.5 3.5-.5 4 1s-.8 2.5 0 4-1 3.5-2.5 2.5-1.5-3-2.5-4-.8-2.6 1-3.5zM15 6.5c1.6.6 3 2.2 3 4.2s-2 2-3 1.3-.8-2-1.4-3 .3-2.6 1.4-2.5z" />
+      </>
+    ),
   },
 ];
 
-// Wąskie menu z ikonami po lewej stronie panelu.
-export default function Rail({ logoutAction }: Props) {
+// Pozycja menu jak w pasku zakładek aplikacji mobilnej: ikona w „pigułce” + podpis.
+// Aktywna to bieżący panel (aria-current) albo włączony Pomocnik (aria-pressed).
+// data-guide-on: Matka Ziemia właśnie mówi o tej pozycji — ikona świeci pełną zielenią.
+const TAB =
+  "group flex flex-1 flex-col items-center gap-[3px] text-[11px] leading-tight font-semibold text-[#7c847d] transition hover:text-soil md:flex-none aria-[current=page]:text-leaf aria-pressed:text-leaf data-guide-on:text-leaf";
+const PILL =
+  "grid h-[30px] w-[50px] place-items-center rounded-[15px] transition group-hover:bg-white group-aria-[current=page]:bg-leaf-soft group-aria-pressed:bg-leaf-soft group-data-guide-on:bg-leaf! group-data-guide-on:text-white";
+
+// Pigułka pulsuje na klikniętej zakładce, dopóki trwa przejście na jej stronę.
+function Pill({ children }: { children: React.ReactNode }) {
+  const { pending } = useLinkStatus();
   return (
-    <nav className="flex shrink-0 items-center gap-2 border-line bg-rail px-3 py-2 md:w-[72px] md:flex-col md:border-r md:px-0 md:py-4">
-      <span className="grid h-11 w-11 place-items-center rounded-xl bg-leaf text-white md:mb-4">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-        </svg>
-        <span className="sr-only">Kropla</span>
-      </span>
-      {ITEMS.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          title={item.label}
-          aria-label={item.label}
-          aria-current={item.current ? "page" : undefined}
-          className={`grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil ${
-            item.current ? "bg-[#e6e6ea] text-soil" : ""
-          }`}
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {item.icon}
-          </svg>
-        </button>
-      ))}
-      <form action={logoutAction} className="ml-auto md:mt-auto md:ml-0">
-        <button
-          title="Wyloguj"
-          aria-label="Wyloguj"
-          className="grid h-12 w-12 place-items-center rounded-xl text-[#5b5b66] transition hover:bg-white hover:text-soil"
-        >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />
-          </svg>
-        </button>
-      </form>
+    <span
+      className={`${PILL} ${pending ? "bg-leaf-soft motion-safe:animate-pulse" : ""}`}
+    >
+      {children}
+      {pending && (
+        <span role="status" className="sr-only">
+          Ładowanie
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Menu: na telefonie pasek zakładek na dole ekranu, od md wąska kolumna po lewej
+// z awatarem (menu konta) na dole. Na telefonie awatar jest w górnym pasku (AppBar).
+export default function Rail({
+  current,
+  onToggle,
+  helperOpen,
+  onHelperToggle,
+  ...account
+}: Props) {
+  return (
+    <nav className="order-last flex shrink-0 items-start border-t border-line bg-rail px-1.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:order-none md:w-[84px] md:flex-col md:items-center md:gap-3 md:border-t-0 md:border-r md:px-0 md:py-4">
+      <AppMark className="mb-3 hidden md:grid" />
+      {ITEMS.map((item) => {
+        const content = (
+          <>
+            <Pill>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {item.icon}
+              </svg>
+            </Pill>
+            {item.short ? (
+              <>
+                <span className="md:hidden">{item.short}</span>
+                <span className="max-md:hidden">{item.label}</span>
+              </>
+            ) : (
+              item.label
+            )}
+          </>
+        );
+
+        if (item.helper && onHelperToggle) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-pressed={!!helperOpen}
+              data-guide={item.label}
+              onClick={onHelperToggle}
+              className={TAB}
+            >
+              {content}
+            </button>
+          );
+        }
+
+        const active = item.label === current;
+        const props = {
+          "aria-current": active ? ("page" as const) : undefined,
+          "data-guide": item.label,
+          className: TAB,
+        };
+        if (item.panel && onToggle) {
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-expanded={active}
+              onClick={() => onToggle(item.label)}
+              {...props}
+            >
+              {content}
+            </button>
+          );
+        }
+        // pozycje bez href to jeszcze niepodpięte widoki
+        return item.href ? (
+          <Link key={item.label} href={item.href} {...props}>
+            {content}
+          </Link>
+        ) : (
+          <button key={item.label} type="button" {...props}>
+            {content}
+          </button>
+        );
+      })}
+      <div className="mt-auto hidden md:block">
+        <AccountMenu placement="beside" {...account} />
+      </div>
     </nav>
   );
 }

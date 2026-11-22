@@ -1,3 +1,12 @@
 // Public API of the dashboard feature — import from "@/features/dashboard", not from internal files.
 export { default as ParcelPanel } from "./components/ParcelPanel";
+export { CROPS } from "./lib/crops";
 export { default as Rail } from "./components/Rail";
+export { default as AppBar } from "./components/AppBar";
+export { displayName } from "./lib/account";
+export { default as SettingsPanel } from "./components/SettingsPanel";
+export { default as WeatherPanel } from "./components/WeatherPanel";
+export { default as SavedParcelsPanel } from "./components/SavedParcelsPanel";
+export type { SavedParcel } from "./components/SavedParcelsPanel";
+export { default as ParcelPanelSkeleton } from "./components/ParcelPanelSkeleton";
+export { default as SettingsPanelSkeleton } from "./components/SettingsPanelSkeleton";

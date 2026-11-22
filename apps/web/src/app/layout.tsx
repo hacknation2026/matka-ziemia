@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Baloo_2, Inter } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import { APP_NAME } from "@matka-ziemia/shared";
+import { ServiceWorkerRegister } from "@/features/pwa";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,6 +20,16 @@ const baloo = Baloo_2({
 export const metadata: Metadata = {
   title: APP_NAME,
   description: "Projekt Hacknation 2026",
+  applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1f9d50",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,15 +38,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="bg-white font-sans text-soil antialiased">
         <Toaster
           toastOptions={{
+            // ciemna pigułka jak toast w aplikacji mobilnej
             style: {
-              borderRadius: "14px",
-              border: "1px solid #e7e7ea",
-              color: "#1c1c21",
-              fontSize: "14px",
+              borderRadius: "999px",
+              background: "#16201a",
+              color: "#fff",
+              fontSize: "13px",
+              fontWeight: 600,
+              padding: "9px 14px",
             },
-            success: { iconTheme: { primary: "#1f9d4c", secondary: "#fff" } },
+            success: { iconTheme: { primary: "#1f9d50", secondary: "#fff" } },
           }}
         />
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

@@ -1,19 +1,56 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchParcelLayers,
   LAYERS,
   type ParcelLayers,
 } from "@/features/parcel/ParcelMap";
-import { parseParcel, type ParcelPositions } from "../lib/parcel";
+import { formatDatePl } from "@/lib/formatDate";
+import type { ParcelPositions } from "../lib/parcel";
+import { parcelErrorMessage, requestParcel } from "../lib/requestParcel";
 import PolandMap from "./PolandMap";
 
 // Mapa z polem na identyfikator działki; obrys pobiera z /apidzialki.
-export default function ParcelMap() {
+type Props = {
+  // Identyfikator z URL – jeśli podany, obrys pobierany jest automatycznie.
+  initialId?: string;
+  crop?: string;
+  analysisDate?: string;
+};
+
+export default function ParcelMap({ initialId, crop, analysisDate }: Props) {
   const [parcel, setParcel] = useState<ParcelPositions>();
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!initialId);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const run = useCallback((id: string) => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    return requestParcel(id, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setParcel(result);
+        setError("");
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setError(parcelErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+  }, []);
+
+  // Automatyczne pobranie działki z parametru `id` w URL.
+  useEffect(() => {
+    if (!initialId) return;
+    run(initialId);
+    return () => controllerRef.current?.abort();
+  }, [initialId, run]);
+
   // Warstwy zapamiętujemy razem z działką, dla której je pobrano – dzięki temu
   // stan „ładowania” wyliczamy, zamiast ustawiać go synchronicznie w efekcie.
   const [loaded, setLoaded] = useState<{
@@ -42,24 +79,11 @@ export default function ParcelMap() {
     const id = String(new FormData(e.currentTarget).get("id")).trim();
     setLoading(true);
     setError("");
-    try {
-      const res = await fetch(`/apidzialki?id=${encodeURIComponent(id)}`);
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error ?? "Nie udało się pobrać działki.");
-      }
-      setParcel(parseParcel(await res.text()));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Nie udało się pobrać działki.",
-      );
-    } finally {
-      setLoading(false);
-    }
+    await run(id);
   };
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-full flex-col">
       <form onSubmit={handleSubmit} className="flex flex-col gap-2 p-4">
         <label htmlFor="id" className="text-sm font-medium text-gray-700">
           Identyfikator działki
@@ -68,6 +92,8 @@ export default function ParcelMap() {
           <input
             id="id"
             name="id"
+            key={initialId}
+            defaultValue={initialId}
             required
             placeholder="141201_1.0001.6509"
             className="w-full max-w-md rounded-2xl border border-gray-300 bg-white px-4 py-3 text-black outline-none transition placeholder:text-gray-400 focus:border-black"
@@ -82,6 +108,16 @@ export default function ParcelMap() {
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}
+          </p>
+        )}
+        {(crop || analysisDate) && (
+          <p className="text-sm text-gray-600">
+            {[
+              crop && `Uprawa: ${crop}`,
+              analysisDate && `Data analizy: ${formatDatePl(analysisDate)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         )}
         {parcel && (

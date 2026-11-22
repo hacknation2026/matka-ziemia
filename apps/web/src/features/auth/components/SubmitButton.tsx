@@ -6,7 +6,7 @@ type Props = {
 
 export default function SubmitButton({ loading, label, loadingLabel }: Props) {
   return (
-    <button type="submit" disabled={loading} className="btn mt-1 w-full">
+    <button type="submit" disabled={loading} className="btn mt-1.5 w-full">
       {loading ? loadingLabel : label}
     </button>
   );
