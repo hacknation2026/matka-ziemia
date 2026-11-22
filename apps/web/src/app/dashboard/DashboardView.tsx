@@ -8,21 +8,32 @@ import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
 import { MascotGuide } from "@/features/mascot";
 import {
   AppBar,
+  ConfirmDialog,
   Rail,
+  ReportsPanel,
+  ReportView,
   SavedParcelsPanel,
   WeatherPanel,
+  type Report,
+  type ReportContent,
   type SavedParcel,
 } from "@/features/dashboard";
-import { ParcelAnalysisPanel } from "@/features/parcel-analysis";
+import {
+  ParcelAnalysisPanel,
+  type NewReport,
+} from "@/features/parcel-analysis";
+import { formatDatePl } from "@/lib/formatDate";
 
 const SEARCH = "Mapa";
 const SAVED = "Moje działki";
 const WEATHER = "Pogoda";
+const REPORTS = "Raporty";
 
 // Tytuł i podtytuł sekcji (górny pasek i arkusz na telefonie).
 const HEADINGS: Record<string, [string, string]> = {
   [SAVED]: ["Moje działki", "Kliknij działkę, żeby pokazać ją na mapie"],
   [WEATHER]: ["Pogoda", "Warunki dla wybranej działki"],
+  [REPORTS]: ["Raporty", "Kliknij raport, żeby go otworzyć"],
 };
 const DEFAULT_HEADING: [string, string] = [
   "Sprawdź działkę",
@@ -34,6 +45,7 @@ type Props = {
   email?: string;
   logoutAction: () => Promise<void>;
   parcels: SavedParcel[];
+  reports: Report[];
   /** Panel otwarty na start (etykieta pozycji menu). */
   initialPanel: string;
   /** Użytkownik widział już samouczek Matki Ziemi (user_metadata.samouczek). */
@@ -54,11 +66,43 @@ async function fetchGeometry(id: string): Promise<string> {
   return text;
 }
 
+// Zapisuje działkę w słowniku i w „Moich działkach”. Zwraca id wiersza
+// dzialki_uzytkownika (do niego podpinamy raporty) i to, czy był już zapisany.
+async function storeParcel(id: string, json: string) {
+  const supabase = createClient();
+  // dzialki to wspólny słownik — jeśli ktoś już ją dodał, zostawiamy istniejący wiersz
+  const { error: dictError } = await supabase
+    .from("dzialki")
+    .upsert(
+      { id, geometria: JSON.parse(json) },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+  if (dictError) throw new Error(dictError.message);
+  const { data, error } = await supabase
+    .from("dzialki_uzytkownika")
+    .insert({ dzialka_id: id })
+    .select("id")
+    .single();
+  if (error?.code === "23505") {
+    // RLS zwraca tylko wiersze użytkownika, a (user_id, dzialka_id) jest unikalne
+    const { data: row, error: rowError } = await supabase
+      .from("dzialki_uzytkownika")
+      .select("id")
+      .eq("dzialka_id", id)
+      .single();
+    if (rowError) throw new Error(rowError.message);
+    return { rowId: row.id as string, existed: true };
+  }
+  if (error) throw new Error(error.message);
+  return { rowId: data.id as string, existed: false };
+}
+
 export default function DashboardView({
   name,
   email,
   logoutAction,
   parcels,
+  reports,
   initialPanel,
   tourSeen,
 }: Props) {
@@ -75,6 +119,10 @@ export default function DashboardView({
     setShownId(id);
   };
   const [busy, setBusy] = useState(false);
+  // Raport wybrany w panelu „Raporty” — w tej sekcji zastępuje mapę (jak strona ustawień).
+  const [reportId, setReportId] = useState<string>();
+  const shownReport =
+    section === REPORTS ? reports.find((r) => r.id === reportId) : undefined;
   // Matka Ziemia: przy pierwszym wejściu sama otwiera samouczek, potem jest schowana;
   // „Pomocnik” w menu ją pokazuje (z pytaniami) i chowa.
   const [helperOpen, setHelperOpen] = useState(false);
@@ -143,26 +191,46 @@ export default function DashboardView({
     run(async () => {
       const json = await fetchGeometry(id);
       showParcel(parseParcel(json), id);
-      const supabase = createClient();
-      // dzialki to wspólny słownik — jeśli ktoś już ją dodał, zostawiamy istniejący wiersz
-      const { error: dictError } = await supabase
-        .from("dzialki")
-        .upsert(
-          { id, geometria: JSON.parse(json) },
-          { onConflict: "id", ignoreDuplicates: true },
-        );
-      if (dictError) throw new Error(dictError.message);
-      const { error } = await supabase
-        .from("dzialki_uzytkownika")
-        .insert({ dzialka_id: id });
-      if (error?.code === "23505") {
+      if ((await storeParcel(id, json)).existed) {
         toast("Ta działka jest już w Twoich działkach");
         return;
       }
-      if (error) throw new Error(error.message);
       toast.success("Działka zapisana");
       router.refresh(); // odświeża listę „Moich działek” z serwera
     });
+
+  // Raport musi należeć do zapisanej działki (FK w bazie), więc niezapisaną najpierw zapisujemy.
+  const addReport = async (report: NewReport) => {
+    try {
+      const saved = parcels.find((p) => p.dzialka_id === report.dzialka_id);
+      const rowId =
+        saved?.id ??
+        (
+          await storeParcel(
+            report.dzialka_id,
+            await fetchGeometry(report.dzialka_id),
+          )
+        ).rowId;
+      const tresc: ReportContent = {
+        ...report,
+        nazwa: `${saved?.nazwa ?? report.dzialka_id} – ${formatDatePl(report.data_analizy)}`,
+      };
+      const { error } = await createClient()
+        .from("raporty")
+        .insert({ dzialka_uzytkownika_id: rowId, tresc });
+      if (error) throw new Error(error.message);
+      toast.success(
+        saved ? "Raport dodany" : "Raport dodany, działka zapisana",
+      );
+      router.refresh(); // odświeża „Raporty” (i „Moje działki”) z serwera
+      return true;
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Nie udało się dodać raportu.",
+      );
+      return false;
+    }
+  };
 
   // Działa jak wyszukiwanie, ale obrys bierze z bazy zamiast z ULDK.
   const openSaved = (p: SavedParcel) => {
@@ -179,24 +247,28 @@ export default function DashboardView({
     }
   };
 
-  const remove = async (p: SavedParcel) => {
-    // raporty mają on delete cascade, więc znikają razem z działką
-    if (
-      !confirm(
-        `Usunąć działkę ${p.nazwa ?? p.dzialka_id} z Twoich działek? Jej raporty też zostaną usunięte.`,
-      )
-    )
-      return;
-    const { error } = await createClient()
-      .from("dzialki_uzytkownika")
-      .delete()
-      .eq("id", p.id);
+  // Usuwanie działki albo raportu — po potwierdzeniu w ConfirmDialog.
+  const [toDelete, setToDelete] = useState<
+    { parcel: SavedParcel } | { report: Report }
+  >();
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const [table, id, done] =
+      "parcel" in toDelete
+        ? // raporty mają on delete cascade, więc znikają razem z działką
+          ["dzialki_uzytkownika", toDelete.parcel.id, "Działka usunięta"]
+        : ["raporty", toDelete.report.id, "Raport usunięty"];
+    setDeleting(true);
+    const { error } = await createClient().from(table).delete().eq("id", id);
+    setDeleting(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success("Działka usunięta");
-    router.refresh();
+    setToDelete(undefined);
+    toast.success(done);
+    router.refresh(); // usunięty wiersz znika z listy (raport także z miejsca mapy)
   };
 
   // Po samouczku zapisujemy znacznik w koncie, żeby nie pokazywać go drugi raz
@@ -307,26 +379,34 @@ export default function DashboardView({
                 className="min-h-0 overflow-hidden md:h-full"
               >
                 {/* panele zostają zamontowane, żeby nie gubić wpisanych danych */}
-                <div
-                  className={
-                    section === SAVED || section === WEATHER
-                      ? "hidden"
-                      : "md:h-full"
-                  }
-                >
+                <div className={section === SEARCH ? "md:h-full" : "hidden"}>
                   <ParcelAnalysisPanel
                     parcelId={parcelId}
                     onParcelIdChange={setParcelId}
                     busy={busy}
                     onSave={save}
                     onParcel={showParcel}
+                    onAddReport={addReport}
                   />
                 </div>
                 <div className={section === SAVED ? "md:h-full" : "hidden"}>
                   <SavedParcelsPanel
                     parcels={parcels}
                     onSelect={openSaved}
-                    onDelete={remove}
+                    onDelete={(parcel) => setToDelete({ parcel })}
+                  />
+                </div>
+                <div className={section === REPORTS ? "md:h-full" : "hidden"}>
+                  <ReportsPanel
+                    reports={reports}
+                    selectedId={shownReport?.id}
+                    onSelect={(r) => {
+                      setReportId(r.id);
+                      // telefon: zwijamy arkusz, żeby nie zasłaniał raportu
+                      if (window.matchMedia("(width < 48rem)").matches)
+                        setOpen(false);
+                    }}
+                    onDelete={(report) => setToDelete({ report })}
                   />
                 </div>
                 {/* Pogoda montowana tylko, gdy jest otwarta: nie pobiera danych w tle */}
@@ -353,7 +433,16 @@ export default function DashboardView({
             }
             className="relative isolate min-h-0 flex-1 overflow-hidden bg-night [&_.leaflet-container]:h-full! max-md:[&_.leaflet-bottom]:bottom-(--sheet-cover)!"
           >
-            <PolandMap parcel={parcel} fitPaddingBottom={sheetCoverNow} />
+            {/* mapa zostaje zamontowana (nie gubi widoku); po odkryciu Leaflet sam
+                przelicza rozmiar (ResizeObserver w LeafletMap) */}
+            <div className={shownReport ? "hidden" : "h-full"}>
+              <PolandMap parcel={parcel} fitPaddingBottom={sheetCoverNow} />
+            </div>
+            {shownReport && (
+              <div className="h-full overflow-y-auto bg-white pb-(--sheet-cover)">
+                <ReportView report={shownReport} />
+              </div>
+            )}
           </main>
         </div>
         {/* Przy zwiniętym arkuszu (telefon) Matka Ziemia stoi nad jego paskiem,
@@ -381,6 +470,32 @@ export default function DashboardView({
           />
         </div>
       </div>
+      <ConfirmDialog
+        open={!!toDelete}
+        title={
+          toDelete && "parcel" in toDelete
+            ? "Usunąć działkę?"
+            : "Usunąć raport?"
+        }
+        confirmLabel="Usuń"
+        busyLabel="Usuwam..."
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(undefined)}
+      >
+        {toDelete && "parcel" in toDelete ? (
+          <>
+            Działka <b>{toDelete.parcel.nazwa ?? toDelete.parcel.dzialka_id}</b>{" "}
+            zniknie z Twoich działek razem z jej raportami. Tej operacji nie
+            można cofnąć.
+          </>
+        ) : (
+          <>
+            Raport <b>{toDelete?.report.tresc.nazwa}</b> zostanie usunięty. Tej
+            operacji nie można cofnąć.
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

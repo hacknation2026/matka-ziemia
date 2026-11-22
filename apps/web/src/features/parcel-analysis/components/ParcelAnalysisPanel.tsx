@@ -1,29 +1,72 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ParcelPanel } from "@/features/dashboard";
+import {
+  ParcelPanel,
+  VerdictCard,
+  type ReportContent,
+  type Verdict,
+} from "@/features/dashboard";
 import {
   parcelErrorMessage,
   requestParcel,
   type ParcelPositions,
 } from "@/features/maps";
-import { validateAnalysis } from "../lib/analysis";
+import type { WaterAssessment } from "@/features/water-assessment";
+import { formatDatePl } from "@/lib/formatDate";
+import { validateAnalysis, type AnalysisParams } from "../lib/analysis";
 
-// Podłącza formularz ParcelPanel do pobierania obrysu z /apidzialki.
-// Obrys trafia do rodzica przez `onParcel` (mapa rysuje go i przybliża widok),
-// bez zmiany adresu URL. Pozostałe propsy (np. zapisywanie działki) trafiają
-// prosto do ParcelPanel.
+/** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
+export type NewReport = Omit<ReportContent, "nazwa">;
+
+// Podłącza formularz ParcelPanel do pobierania obrysu z /apidzialki i oceny wody
+// z /api/ocena-wodna. Obrys trafia do rodzica przez `onParcel` (mapa rysuje go
+// i przybliża widok) od razu, zanim skończy się ocena. Pod formularzem pokazuje
+// werdykt i przycisk „Dodaj raport”. Pozostałe propsy trafiają prosto do ParcelPanel.
 type Props = Omit<
   React.ComponentProps<typeof ParcelPanel>,
-  "onSubmit" | "submitting" | "error"
+  "onSubmit" | "submitting" | "error" | "children"
 > & {
   /** Obrys i numer działki, dla której go pobrano. */
   onParcel: (positions: ParcelPositions, id: string) => void;
+  /** Zapisuje raport; zwraca true, gdy się udało. */
+  onAddReport: (report: NewReport) => Promise<boolean>;
 };
 
-export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
+// Pobiera ocenę wody; rzuca Error z komunikatem z API.
+async function requestAssessment(
+  { id, crop, analysisDate }: AnalysisParams,
+  signal: AbortSignal,
+): Promise<Verdict> {
+  const q = new URLSearchParams({ id, uprawa: crop, data: analysisDate });
+  const res = await fetch(`/api/ocena-wodna?${q}`, { signal });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? "Nie udało się ocenić wody.");
+  const assessment = body as WaterAssessment;
+  // bez SPI werdykt to „Brak oceny” — pokazujemy przyczynę (np. limit Open-Meteo), nie raport do zapisania
+  if (!assessment.steps.spi?.spi1 && !assessment.steps.spi?.spi3) {
+    throw new Error(
+      assessment.missing[0] ??
+        assessment.steps.verdict.notes[0] ??
+        "Brak danych opadowych.",
+    );
+  }
+  const { class: cls, label, reasons, notes } = assessment.steps.verdict;
+  return { class: cls, label, reasons, notes };
+}
+
+export default function ParcelAnalysisPanel({
+  onParcel,
+  onAddReport,
+  ...props
+}: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [result, setResult] = useState<{
+    params: AnalysisParams;
+    verdict: Verdict;
+  }>();
+  const [report, setReport] = useState<"idle" | "adding" | "added">("idle");
   const busy = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -32,24 +75,33 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy.current) return;
-    const result = validateAnalysis(
+    const validated = validateAnalysis(
       Object.fromEntries(new FormData(e.currentTarget)),
     );
-    if (!result.ok) {
-      setError(result.error);
+    if (!validated.ok) {
+      setError(validated.error);
       return;
     }
+    const { params } = validated;
     busy.current = true;
     setError("");
+    setResult(undefined);
+    setReport("idle");
     setSubmitting(true);
     const controller = new AbortController();
     controllerRef.current = controller;
     try {
-      const positions = await requestParcel(
-        result.params.id,
-        controller.signal,
-      );
-      if (!controller.signal.aborted) onParcel(positions, result.params.id);
+      const positions = await requestParcel(params.id, controller.signal);
+      if (controller.signal.aborted) return;
+      onParcel(positions, params.id);
+      try {
+        const verdict = await requestAssessment(params, controller.signal);
+        if (!controller.signal.aborted) setResult({ params, verdict });
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(`Ocena wody: ${parcelErrorMessage(err)}`);
+        }
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(parcelErrorMessage(err));
     } finally {
@@ -58,12 +110,49 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
     }
   };
 
+  const addReport = async () => {
+    if (!result) return;
+    setReport("adding");
+    const ok = await onAddReport({
+      dzialka_id: result.params.id,
+      uprawa: result.params.crop,
+      data_analizy: result.params.analysisDate,
+      werdykt: result.verdict,
+    });
+    setReport(ok ? "added" : "idle");
+  };
+
   return (
     <ParcelPanel
       {...props}
       onSubmit={handleSubmit}
       submitting={submitting}
       error={error}
-    />
+    >
+      {result && (
+        <section
+          aria-label="Ocena stanu wody"
+          className="mt-4 flex flex-col gap-3 rounded-[20px] bg-tile p-4"
+        >
+          <p className="text-[12.5px] text-muted">
+            Działka {result.params.id} · {result.params.crop} · stan na{" "}
+            {formatDatePl(result.params.analysisDate)}
+          </p>
+          <VerdictCard verdict={result.verdict} />
+          <button
+            type="button"
+            onClick={addReport}
+            disabled={report !== "idle"}
+            className="btn-ghost w-full disabled:opacity-55"
+          >
+            {report === "adding"
+              ? "Dodaję raport..."
+              : report === "added"
+                ? "Raport dodany"
+                : "Dodaj raport"}
+          </button>
+        </section>
+      )}
+    </ParcelPanel>
   );
 }

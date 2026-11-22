@@ -1,7 +1,7 @@
 import proj4 from "proj4";
 
 // PUWG 1992 (EPSG:2180) – układ, w którym /apidzialki zwraca obrys działki.
-const EPSG_2180 =
+export const EPSG_2180 =
   "+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 +ellps=GRS80 +units=m +no_defs";
 
 type LatLng = [number, number];
