@@ -187,7 +187,7 @@ export default function Rail({
           </button>
         );
       })}
-      <div className="mt-auto hidden md:block">
+      <div className="mt-auto hidden md:block" data-guide="konto">
         <AccountMenu placement="beside" {...account} />
       </div>
     </nav>
