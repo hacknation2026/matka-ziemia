@@ -8,6 +8,7 @@ import {
   type ParcelPositions,
 } from "@/features/maps";
 import { validateAnalysis } from "../lib/analysis";
+import WaterDistanceCard from "./WaterDistanceCard";
 
 // Podłącza formularz ParcelPanel do pobierania obrysu z /apidzialki.
 // Obrys trafia do rodzica przez `onParcel` (mapa rysuje go i przybliża widok),
@@ -15,12 +16,18 @@ import { validateAnalysis } from "../lib/analysis";
 // prosto do ParcelPanel.
 type Props = Omit<
   React.ComponentProps<typeof ParcelPanel>,
-  "onSubmit" | "submitting" | "error"
+  "onSubmit" | "submitting" | "error" | "children"
 > & {
   onParcel: (positions: ParcelPositions) => void;
+  /** Działka pokazana na mapie – pod formularzem liczymy dla niej odległość od wody. */
+  parcel?: ParcelPositions;
 };
 
-export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
+export default function ParcelAnalysisPanel({
+  onParcel,
+  parcel,
+  ...props
+}: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -63,6 +70,8 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
       onSubmit={handleSubmit}
       submitting={submitting}
       error={error}
-    />
+    >
+      <WaterDistanceCard parcel={parcel} />
+    </ParcelPanel>
   );
 }

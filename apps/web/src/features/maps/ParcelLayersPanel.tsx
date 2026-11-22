@@ -12,6 +12,7 @@ const LAYER_LABELS: Record<LayerName, string> = {
   satellite: "Satelita",
   soil: "Gleba",
   terrain: "Teren",
+  water: "Wody",
 };
 
 // Opcjonalny słownik: tutaj mapujesz konkretne klucze z API na ładne nazwy i jednostki

@@ -1,4 +1,44 @@
 import { NextResponse } from "next/server";
+import {
+  nearestWaters,
+  overpassQuery,
+  parseOverpass,
+  type ParcelRings,
+} from "@/features/parcel/water";
+
+// Publiczne instancje Overpass (OSM) – druga na wypadek przeciążenia pierwszej.
+const OVERPASS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+
+// Wody w okolicy działki z OSM i odległość od krawędzi obrysu do najbliższej każdego rodzaju.
+async function waterLayer(
+  rings: ParcelRings,
+  bbox: [number, number, number, number],
+) {
+  const body = new URLSearchParams({ data: overpassQuery(bbox) });
+  let lastError = "Overpass nie odpowiada";
+  for (const url of OVERPASS) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        body,
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        lastError = `Overpass HTTP ${res.status}`;
+        continue;
+      }
+      return NextResponse.json(
+        nearestWaters(rings, parseOverpass(await res.json())),
+      );
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : lastError;
+    }
+  }
+  return NextResponse.json({ error: lastError }, { status: 502 });
+}
 
 export async function POST(
   req: Request,
@@ -6,7 +46,17 @@ export async function POST(
 ) {
   try {
     const { layer } = await params;
-    const { centroid, bbox_4326 } = await req.json();
+    const { centroid, bbox_4326, rings } = await req.json();
+
+    if (layer === "water") {
+      if (!Array.isArray(rings) || !Array.isArray(bbox_4326)) {
+        return NextResponse.json(
+          { error: "Brak obrysu działki (rings, bbox_4326)." },
+          { status: 400 },
+        );
+      }
+      return waterLayer(rings, bbox_4326 as [number, number, number, number]);
+    }
 
     const lat = centroid?.lat ?? 52.23;
     const lon = centroid?.lon ?? 21.01;

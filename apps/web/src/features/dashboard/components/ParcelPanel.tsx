@@ -14,6 +14,8 @@ type Props = {
   onSave?: (parcelId: string) => void;
   submitting?: boolean;
   error?: string;
+  /** Wyniki pod formularzem (np. odległość od wody). */
+  children?: React.ReactNode;
 };
 
 export default function ParcelPanel({
@@ -24,6 +26,7 @@ export default function ParcelPanel({
   onSave,
   submitting,
   error,
+  children,
 }: Props) {
   // lokalna data (toISOString daje UTC — tuż po północy byłby to wczorajszy dzień)
   const today = new Date().toLocaleDateString("sv-SE"); // format RRRR-MM-DD
@@ -145,6 +148,7 @@ export default function ParcelPanel({
             {submitting ? "Pobieram działkę..." : "Analizuj działkę"}
           </button>
         </form>
+        {children}
       </div>
     </aside>
   );
