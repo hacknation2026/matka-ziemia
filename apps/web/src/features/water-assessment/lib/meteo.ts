@@ -32,6 +32,14 @@ type OpenMeteoDaily = {
   };
 };
 
+// Open-Meteo: do 3 prób (timeout, 5xx, 429), łącznie ≤ 45 s – liczy się równolegle z satelitą.
+export const METEO_RETRY = {
+  timeoutMs: 20_000,
+  attempts: 3,
+  baseDelayMs: 1_000,
+  deadlineMs: 45_000,
+};
+
 const roundCoord = (v: number) => Math.round(v * 20) / 20;
 
 function archiveUrl(lat: number, lon: number, start: string, end: string) {
@@ -50,7 +58,8 @@ async function fetchDaily(url: string, revalidate: number | false) {
     SOURCE,
     url,
     { next: { revalidate } },
-    20_000,
+    METEO_RETRY.timeoutMs,
+    METEO_RETRY,
   );
   if (!body.daily?.time) {
     throw new DataSourceError(SOURCE, "brak danych dziennych w odpowiedzi");

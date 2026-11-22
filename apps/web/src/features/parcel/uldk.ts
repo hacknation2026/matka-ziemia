@@ -1,8 +1,17 @@
 // Klient usługi ULDK GUGiK – geometria działki ewidencyjnej w EPSG:2180.
 // Używany przez GET /apidzialki oraz ocenę sytuacji wodnej (krok 0).
 
+import { withRetry } from "@/lib/retry";
+
 const ULDK_URL = "https://uldk.gugik.gov.pl/";
-const ULDK_TIMEOUT_MS = 10_000;
+// ULDK odpowiada zwykle w < 1 s, ale potrafi 9–10 s (walidacja 2026-11-22: 11/18 zapytań
+// przekroczyło dawny limit 10 s). Do 3 prób, łącznie nie dłużej niż ~35 s.
+export const ULDK_RETRY = {
+  timeoutMs: 15_000,
+  attempts: 3,
+  baseDelayMs: 1_000,
+  deadlineMs: 35_000,
+};
 
 // WWPPGG_R.OOOO.NR – TERYT gminy, obręb, numer działki (np. 6509, 12/3, AR_1.45).
 export const PARCEL_ID_RE = /^\d{6}_\d\.[0-9A-Za-z]{4}\.[0-9A-Za-z_./-]+$/;
@@ -14,6 +23,8 @@ export class UldkError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Błąd przejściowy (timeout, brak połączenia, HTTP 5xx) – warto ponowić. */
+    readonly transient = false,
   ) {
     super(message);
   }
@@ -29,7 +40,7 @@ export async function fetchParcelGeometry(id: string): Promise<string> {
   let res: Response;
   try {
     res = await fetch(url, {
-      signal: AbortSignal.timeout(ULDK_TIMEOUT_MS),
+      signal: AbortSignal.timeout(ULDK_RETRY.timeoutMs),
       cache: "no-store",
     });
   } catch (err) {
@@ -37,13 +48,18 @@ export async function fetchParcelGeometry(id: string): Promise<string> {
       throw new UldkError(
         "Przekroczono czas oczekiwania na odpowiedź ULDK.",
         504,
+        true,
       );
     }
-    throw new UldkError("Usługa ULDK jest niedostępna.", 503);
+    throw new UldkError("Usługa ULDK jest niedostępna.", 503, true);
   }
 
   if (!res.ok) {
-    throw new UldkError(`Usługa ULDK zwróciła błąd HTTP ${res.status}.`, 502);
+    throw new UldkError(
+      `Usługa ULDK zwróciła błąd HTTP ${res.status}.`,
+      502,
+      res.status >= 500 || res.status === 429,
+    );
   }
 
   // Odpowiedź: pierwsza linia to status ("0" – OK, "-1 ..." – błąd), druga – wynik.
@@ -155,6 +171,11 @@ export function isValidParcelId(id: string): boolean {
 }
 
 // Pobiera i parsuje geometrię działki (rzuca UldkError ze statusem HTTP).
+// Błędy przejściowe ponawiamy; „nie znaleziono działki” i błędy danych – od razu.
 export async function getParcelById(id: string): Promise<ParcelGeometry> {
-  return toParcelGeometry(parseWkt(await fetchParcelGeometry(id)));
+  const wkt = await withRetry(() => fetchParcelGeometry(id), {
+    ...ULDK_RETRY,
+    retryOn: (e) => e instanceof UldkError && e.transient,
+  });
+  return toParcelGeometry(parseWkt(wkt));
 }

@@ -13,7 +13,12 @@ import {
   type Poly,
   type Pt,
 } from "./geometry";
-import { type DataSource, DataSourceError, fetchJson } from "./sources";
+import {
+  type DataSource,
+  DataSourceError,
+  fetchJson,
+  retrySource,
+} from "./sources";
 
 const WMS_URL = "https://sgeo.iung.pl/geoserver/Susza/wms";
 const WCS_URL = "https://sgeo.iung.pl/geoserver/Susza/wcs";
@@ -31,6 +36,8 @@ export const SOIL_PARAMS = {
   /** Gleby rolne (kody 1–5) muszą pokrywać co najmniej tyle działki, żeby wygrały z lasem/drogą [P]. */
   minAgriShare: 0.25,
   timeoutMs: 15_000,
+  /** Ponowienia WCS i WMS (IUNG bywa niedostępny – walidacja 2026-11-22). */
+  retry: { attempts: 3, baseDelayMs: 1_000, deadlineMs: 30_000 },
 };
 
 export type SoilCoverage = {
@@ -159,10 +166,15 @@ async function fetchCoverage(polys: Poly[]): Promise<Raster> {
       timeout
         ? "przekroczono czas oczekiwania (WCS)"
         : "usługa niedostępna (WCS)",
+      true,
     );
   }
   if (!res.ok || !res.headers.get("content-type")?.includes("tiff")) {
-    throw new DataSourceError(SOURCE, `WCS: HTTP ${res.status}`);
+    throw new DataSourceError(
+      SOURCE,
+      `WCS: HTTP ${res.status}`,
+      res.status >= 500 || res.status === 429,
+    );
   }
   const image = await (
     await fromArrayBuffer(await res.arrayBuffer())
@@ -216,6 +228,8 @@ async function fetchPointCode(
     url.toString(),
     { next: { revalidate: 30 * 86_400 } },
     SOIL_PARAMS.timeoutMs,
+    // zapasowa ścieżka po nieudanym WCS – krócej, żeby nie przedłużać oceny
+    { attempts: 2, baseDelayMs: 1_000, deadlineMs: 15_000 },
   );
   if (!Array.isArray(body.features)) {
     throw new DataSourceError(SOURCE, "niepoprawna odpowiedź GetFeatureInfo");
@@ -242,7 +256,10 @@ export async function fetchIungSoil(
   const polys = parcelPolygons(geom);
   const retrievedAt = new Date().toISOString();
   try {
-    const raster = await fetchCoverage(polys);
+    const raster = await retrySource(
+      () => fetchCoverage(polys),
+      SOIL_PARAMS.retry,
+    );
     const counts = countInParcel(raster, polys, centroid2180(polys));
     const code = dominantCode(counts);
     const { shares, pixels } = toShares(counts);
