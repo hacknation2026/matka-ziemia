@@ -25,7 +25,8 @@ export default function ParcelPanel({
   submitting,
   error,
 }: Props) {
-  const today = new Date().toISOString().slice(0, 10);
+  // lokalna data (toISOString daje UTC — tuż po północy byłby to wczorajszy dzień)
+  const today = new Date().toLocaleDateString("sv-SE"); // format RRRR-MM-DD
   const tenYearsAgo = `${new Date().getFullYear() - 10}${today.slice(4)}`;
 
   return (
@@ -121,6 +122,7 @@ export default function ParcelPanel({
               required
               min={tenYearsAgo}
               max={today}
+              defaultValue={today}
               className="input"
             />
             <p className="text-[12.5px] text-muted">
