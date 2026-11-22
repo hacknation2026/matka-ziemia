@@ -7,6 +7,7 @@ import {
   RecommendationsList,
   SusceptibilityInfo,
   ParcelPanel,
+  ReportCard,
   VerdictCard,
   type CausesResult,
   type Confidence,
@@ -202,41 +203,52 @@ export default function ParcelAnalysisPanel({
       error={error}
     >
       {result && (
-        <section
-          aria-label="Ocena stanu wody"
-          className="mt-4 flex flex-col gap-3 rounded-[20px] bg-tile p-4"
-        >
-          <p className="text-[12.5px] text-muted">
-            Działka {result.params.id} · {result.params.crop} · stan na{" "}
-            {formatDatePl(result.params.analysisDate)}
-          </p>
-          <VerdictCard verdict={result.verdict} />
-          <ConfidenceInfo value={result.confidence} />
-          {result.assessment.steps.susceptibility && (
-            <SusceptibilityInfo
-              value={result.assessment.steps.susceptibility}
-            />
+        // kafelki jak w raporcie (ReportView) i w Pogodzie
+        <div className="mt-3 flex flex-col gap-3">
+          <ReportCard title="Ocena stanu wody">
+            <p className="-mt-1.5 text-[12.5px] text-muted">
+              Działka {result.params.id} · {result.params.crop} · stan na{" "}
+              {formatDatePl(result.params.analysisDate)}
+            </p>
+            <VerdictCard verdict={result.verdict} />
+            <div className="border-t border-line pt-3">
+              <ConfidenceInfo value={result.confidence} />
+            </div>
+            {result.assessment.steps.susceptibility && (
+              <div className="border-t border-line pt-3">
+                <SusceptibilityInfo
+                  value={result.assessment.steps.susceptibility}
+                />
+              </div>
+            )}
+          </ReportCard>
+          <ReportCard title="Przyczyny">
+            <CausesList result={result.causes} />
+          </ReportCard>
+          {recommendations && (
+            <ReportCard title="Rekomendacje">
+              <RecommendationsList result={recommendations} />
+            </ReportCard>
           )}
-          <h3 className="mt-1 text-sm font-bold">Przyczyny</h3>
-          <CausesList result={result.causes} />
-          <h3 className="mt-1 text-sm font-bold">Rekomendacje</h3>
-          {recommendations && <RecommendationsList result={recommendations} />}
-          <button
-            type="button"
-            onClick={addReport}
-            disabled={report !== "idle"}
-            className="btn-ghost w-full disabled:opacity-55"
-          >
-            {report === "adding"
-              ? "Dodaję raport..."
-              : report === "added"
-                ? "Raport dodany"
-                : "Dodaj raport"}
-          </button>
-        </section>
+        </div>
       )}
       <WaterDistanceCard parcel={parcel} onLoaded={setWater} />
       <TerrainCard parcel={parcel} onLoaded={setTerrain} />
+      {/* raport zapisuje też wody i teren, więc przycisk jest pod ich kartami */}
+      {result && (
+        <button
+          type="button"
+          onClick={addReport}
+          disabled={report !== "idle"}
+          className="btn mt-3 w-full"
+        >
+          {report === "adding"
+            ? "Dodaję raport..."
+            : report === "added"
+              ? "Raport dodany"
+              : "Dodaj raport"}
+        </button>
+      )}
     </ParcelPanel>
   );
 }

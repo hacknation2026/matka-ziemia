@@ -34,7 +34,7 @@ export default function RecommendationsList({
         if (items.length === 0) return null;
         return (
           <div key={group} className="flex flex-col gap-2">
-            <h4 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
+            <h4 className="text-xs font-bold tracking-[0.06em] text-leaf-2 uppercase">
               {label}
             </h4>
             <ul className="flex flex-col gap-2.5">

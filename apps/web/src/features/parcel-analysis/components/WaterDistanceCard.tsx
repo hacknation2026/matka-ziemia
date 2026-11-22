@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ParcelPositions } from "@/features/maps";
 import { fetchParcelLayer } from "@/features/parcel/ParcelMap";
-import { WaterList } from "@/features/dashboard";
+import { ReportCard, WaterList } from "@/features/dashboard";
 import type { WaterResult } from "@/features/parcel/water";
 
 // Odległość od krawędzi działki do najbliższej rzeki, rowu, jeziora itd. (dane OSM).
@@ -46,24 +46,21 @@ export default function WaterDistanceCard({
   if (!parcel) return null;
   const current = loaded?.parcel === parcel ? loaded : undefined;
   return (
-    <section className="mt-3 rounded-[20px] bg-tile p-4">
-      <h2 className="text-xs font-bold tracking-[0.06em] text-muted uppercase">
-        Odległość od wody
-      </h2>
-      {!current ? (
-        <p className="mt-2 text-sm text-muted">
-          Szukam rzek i rowów w okolicy...
+    <div className="mt-3">
+      <ReportCard title="Odległość od wody">
+        {!current ? (
+          <p className="text-sm text-muted">Szukam rzek i rowów w okolicy...</p>
+        ) : current.error ? (
+          <p role="alert" className="text-sm text-[#c8452e]">
+            {current.error}
+          </p>
+        ) : (
+          current.data && <WaterList data={current.data} />
+        )}
+        <p className="text-[11px] text-muted">
+          Od krawędzi działki · dane © OpenStreetMap, OpenFreeMap
         </p>
-      ) : current.error ? (
-        <p role="alert" className="mt-2 text-sm text-[#c8452e]">
-          {current.error}
-        </p>
-      ) : (
-        current.data && <WaterList data={current.data} />
-      )}
-      <p className="mt-2 text-[11px] text-muted">
-        Od krawędzi działki · dane © OpenStreetMap, OpenFreeMap
-      </p>
-    </section>
+      </ReportCard>
+    </div>
   );
 }

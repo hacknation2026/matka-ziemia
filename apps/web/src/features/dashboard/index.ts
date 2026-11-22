@@ -13,6 +13,7 @@ export { default as SettingsPanelSkeleton } from "./components/SettingsPanelSkel
 export { default as ReportsPanel } from "./components/ReportsPanel";
 export { default as ReportView } from "./components/ReportView";
 export type { Report, ReportContent } from "./components/ReportsPanel";
+export { default as ReportCard } from "./components/ReportCard";
 export { default as VerdictCard } from "./components/VerdictCard";
 export type { Verdict } from "./components/VerdictCard";
 export { default as CausesList } from "./components/CausesList";
