@@ -32,6 +32,8 @@ export type ReportContent = {
   /** Czego brakowało w danych (pole `missing` z oceny). */
   braki?: string[];
   ograniczenia?: string[];
+  /** Powierzchnia działki [ha]; brak w raportach zapisanych przed jej dodaniem. */
+  powierzchnia_ha?: number;
 };
 
 export type Report = {

@@ -179,12 +179,19 @@ export default function ParcelAnalysisPanel({
             riskiestMonths: susceptibility.riskiestMonths,
             sensitivePeriod: susceptibility.sensitivePeriod,
             eventCriterion: susceptibility.eventCriterion,
+            // do wykresów w raporcie (bez danych dziennych)
+            years: susceptibility.years.map((y) => ({
+              year: y.year,
+              event: y.event,
+            })),
+            monthlyStressShare: susceptibility.monthlyStressShare,
           }
         : undefined,
       zrodla: result.assessment.sources,
       obliczono: result.assessment.inputs.computedAt,
       braki: result.assessment.missing,
       ograniczenia: result.assessment.limitations,
+      powierzchnia_ha: result.assessment.parcel.areaHa,
       rekomendacje: recommend(
         result.assessment,
         result.causes,
