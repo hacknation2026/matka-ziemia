@@ -25,7 +25,7 @@ export default async function SettingsPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <SettingsPanel
           email={data.claims.email}
-          username={data.claims.user_metadata?.username}
+          name={account.name}
           hasPassword={(
             (data.claims.app_metadata?.providers as string[] | undefined) ?? []
           ).includes("email")}

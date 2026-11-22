@@ -3,15 +3,17 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
+import { initials } from "../lib/account";
 
 type Props = {
   email?: string;
-  username?: string;
+  /** Nazwa do wyświetlenia (jak w menu konta); brak — pokazujemy sam e-mail. */
+  name?: string;
   /** false dla kont z samym logowaniem OAuth (np. Google) — nie mają hasła. */
   hasPassword: boolean;
 };
 
-export default function SettingsPanel({ email, username, hasPassword }: Props) {
+export default function SettingsPanel({ email, name, hasPassword }: Props) {
   const [loading, setLoading] = useState(false);
 
   const changePassword = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -55,77 +57,98 @@ export default function SettingsPanel({ email, username, hasPassword }: Props) {
         <p className="mt-px text-[12.5px] text-muted">Konto i bezpieczeństwo</p>
       </header>
 
-      <div className="flex max-w-xl flex-col gap-4 p-5">
-        <div className="flex flex-col gap-3 rounded-[20px] bg-tile p-4">
-          <h2 className="font-semibold">Konto</h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted">Nazwa użytkownika</dt>
-            <dd>{username ?? "—"}</dd>
-            <dt className="text-muted">E-mail</dt>
-            <dd className="break-all">{email ?? "—"}</dd>
-          </dl>
+      {/* wyśrodkowana kolumna: na szerokim ekranie treść nie klei się do lewej krawędzi */}
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5 md:py-8">
+        <div className="flex items-center gap-4 rounded-[20px] bg-tile p-4">
+          <h2 className="sr-only">Konto</h2>
+          <span
+            aria-hidden="true"
+            className="grid size-14 shrink-0 place-items-center rounded-full bg-leaf-soft text-lg font-bold text-leaf-2"
+          >
+            {initials(name ?? email ?? "")}
+          </span>
+          <div className="min-w-0">
+            {name && <p className="truncate font-semibold">{name}</p>}
+            <p
+              className={`wrap-anywhere ${name ? "text-sm text-muted" : "font-semibold"}`}
+            >
+              {email ?? "—"}
+            </p>
+          </div>
         </div>
 
-        <form onSubmit={changePassword} className="rounded-[20px] bg-tile p-4">
-          <fieldset
-            disabled={!hasPassword}
-            className="flex flex-col gap-4 disabled:opacity-50"
-          >
-            <legend className="contents font-semibold">Zmiana hasła</legend>
-            {!hasPassword && (
-              <p className="text-[12.5px] text-muted">
-                Logujesz się przez Google, więc Twoje konto nie ma hasła.
-              </p>
-            )}
-            <div className="flex flex-col gap-2">
-              <label
-                htmlFor="currentPassword"
-                className="text-sm font-semibold"
+        <div className="rounded-[20px] bg-tile p-4">
+          <h2 id="password-heading" className="font-semibold">
+            Zmiana hasła
+          </h2>
+          {hasPassword ? (
+            <form
+              onSubmit={changePassword}
+              aria-labelledby="password-heading"
+              className="mt-4 flex flex-col gap-4"
+            >
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="currentPassword"
+                  className="text-sm font-semibold"
+                >
+                  Obecne hasło
+                </label>
+                <input
+                  id="currentPassword"
+                  name="currentPassword"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  className="input"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="password" className="text-sm font-semibold">
+                  Nowe hasło
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
+                  className="input"
+                />
+                <p id="password-hint" className="text-[12.5px] text-muted">
+                  Co najmniej 6 znaków.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="confirm" className="text-sm font-semibold">
+                  Powtórz nowe hasło
+                </label>
+                <input
+                  id="confirm"
+                  name="confirm"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  className="input"
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn w-full md:w-auto md:self-start"
+                disabled={loading}
               >
-                Obecne hasło
-              </label>
-              <input
-                id="currentPassword"
-                name="currentPassword"
-                type="password"
-                required
-                autoComplete="current-password"
-                className="input"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="password" className="text-sm font-semibold">
-                Nowe hasło
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                minLength={6}
-                autoComplete="new-password"
-                className="input"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="confirm" className="text-sm font-semibold">
-                Powtórz hasło
-              </label>
-              <input
-                id="confirm"
-                name="confirm"
-                type="password"
-                required
-                minLength={6}
-                autoComplete="new-password"
-                className="input"
-              />
-            </div>
-            <button type="submit" className="btn w-full" disabled={loading}>
-              {loading ? "Zapisywanie..." : "Zmień hasło"}
-            </button>
-          </fieldset>
-        </form>
+                {loading ? "Zapisywanie..." : "Zmień hasło"}
+              </button>
+            </form>
+          ) : (
+            <p className="mt-1.5 text-sm text-muted">
+              Logujesz się przez Google, więc Twoje konto nie ma hasła.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
