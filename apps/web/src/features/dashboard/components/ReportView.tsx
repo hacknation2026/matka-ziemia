@@ -63,7 +63,7 @@ export default function ReportView({ report }: { report: Report }) {
           Drukuj / PDF
         </button>
       </header>
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-3 p-5 max-md:px-[18px] md:py-8 print:max-w-none print:px-0">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-5 max-md:px-[18px] md:py-8 print:max-w-none print:px-0">
         <ReportCard title="Ocena stanu wody">
           <VerdictCard verdict={werdykt} />
           {pewnosc && (
