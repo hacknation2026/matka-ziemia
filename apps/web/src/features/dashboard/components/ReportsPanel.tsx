@@ -1,8 +1,9 @@
 import { formatDatePl } from "@/lib/formatDate";
 import type { CausesResult } from "./CausesList";
+import type { Confidence } from "./ConfidenceInfo";
 import { VerdictDot, type Verdict } from "./VerdictCard";
 
-/** Kolumna raporty.tresc: etap I (werdykt) i etap II (przyczyny). */
+/** Kolumna raporty.tresc: etap I (werdykt), II (przyczyny) i IV (pewność). */
 export type ReportContent = {
   /** Nazwa działki (lub jej numer) + data analizy, nadana przy zapisie. */
   nazwa: string;
@@ -12,6 +13,8 @@ export type ReportContent = {
   werdykt: Verdict;
   /** Brak w raportach zapisanych przed dodaniem etapu II. */
   przyczyny?: CausesResult;
+  /** Brak w raportach zapisanych przed dodaniem etapu IV. */
+  pewnosc?: Confidence;
 };
 
 export type Report = {

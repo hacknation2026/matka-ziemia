@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CausesList,
+  ConfidenceInfo,
   ParcelPanel,
   VerdictCard,
   type CausesResult,
+  type Confidence,
   type ReportContent,
   type Verdict,
 } from "@/features/dashboard";
@@ -18,6 +20,7 @@ import type { WaterAssessment } from "@/features/water-assessment";
 import { formatDatePl } from "@/lib/formatDate";
 import { validateAnalysis, type AnalysisParams } from "../lib/analysis";
 import { identifyCauses } from "../lib/causes";
+import { assessConfidence } from "../lib/confidence";
 
 /** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
 export type NewReport = Omit<ReportContent, "nazwa">;
@@ -40,7 +43,11 @@ type Props = Omit<
 async function requestAssessment(
   { id, crop, analysisDate }: AnalysisParams,
   signal: AbortSignal,
-): Promise<{ verdict: Verdict; causes: CausesResult }> {
+): Promise<{
+  verdict: Verdict;
+  causes: CausesResult;
+  confidence: Confidence;
+}> {
   const q = new URLSearchParams({ id, uprawa: crop, data: analysisDate });
   const res = await fetch(`/api/ocena-wodna?${q}`, { signal });
   const body = await res.json().catch(() => null);
@@ -58,6 +65,7 @@ async function requestAssessment(
   return {
     verdict: { class: cls, label, reasons, notes },
     causes: identifyCauses(assessment),
+    confidence: assessConfidence(assessment),
   };
 }
 
@@ -72,6 +80,7 @@ export default function ParcelAnalysisPanel({
     params: AnalysisParams;
     verdict: Verdict;
     causes: CausesResult;
+    confidence: Confidence;
   }>();
   const [report, setReport] = useState<"idle" | "adding" | "added">("idle");
   const busy = useRef(false);
@@ -126,6 +135,7 @@ export default function ParcelAnalysisPanel({
       data_analizy: result.params.analysisDate,
       werdykt: result.verdict,
       przyczyny: result.causes,
+      pewnosc: result.confidence,
     });
     setReport(ok ? "added" : "idle");
   };
@@ -147,6 +157,7 @@ export default function ParcelAnalysisPanel({
             {formatDatePl(result.params.analysisDate)}
           </p>
           <VerdictCard verdict={result.verdict} />
+          <ConfidenceInfo value={result.confidence} />
           <h3 className="mt-1 text-sm font-bold">Przyczyny</h3>
           <CausesList result={result.causes} />
           <button

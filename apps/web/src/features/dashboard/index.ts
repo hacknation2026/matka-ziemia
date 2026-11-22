@@ -17,4 +17,6 @@ export { default as VerdictCard } from "./components/VerdictCard";
 export type { Verdict } from "./components/VerdictCard";
 export { default as CausesList } from "./components/CausesList";
 export type { Cause, CausesResult } from "./components/CausesList";
+export { default as ConfidenceInfo } from "./components/ConfidenceInfo";
+export type { Confidence, Signal } from "./components/ConfidenceInfo";
 export { default as ConfirmDialog } from "./components/ConfirmDialog";
