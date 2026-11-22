@@ -1,7 +1,11 @@
+import type { WaterResult } from "@/features/parcel/water";
 import { formatDatePl } from "@/lib/formatDate";
+import type { CausesResult } from "./CausesList";
+import type { Confidence } from "./ConfidenceInfo";
+import type { RecommendationsResult } from "./RecommendationsList";
 import { VerdictDot, type Verdict } from "./VerdictCard";
 
-/** Kolumna raporty.tresc. Na razie raport to tylko werdykt stanu wody. */
+/** Kolumna raporty.tresc: etapy I (werdykt), II (przyczyny), III (rekomendacje), IV (pewność). */
 export type ReportContent = {
   /** Nazwa działki (lub jej numer) + data analizy, nadana przy zapisie. */
   nazwa: string;
@@ -9,6 +13,14 @@ export type ReportContent = {
   uprawa: string;
   data_analizy: string;
   werdykt: Verdict;
+  /** Brak w raportach zapisanych przed dodaniem etapu II. */
+  przyczyny?: CausesResult;
+  /** Brak w raportach zapisanych przed dodaniem etapu IV. */
+  pewnosc?: Confidence;
+  /** Brak w raportach zapisanych przed dodaniem etapu III. */
+  rekomendacje?: RecommendationsResult;
+  /** Najbliższe wody (OSM); brak, gdy nie wczytały się przed zapisem. */
+  wody?: WaterResult;
 };
 
 export type Report = {

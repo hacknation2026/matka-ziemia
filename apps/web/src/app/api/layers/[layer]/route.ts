@@ -1,5 +1,30 @@
 import { NextResponse } from "next/server";
-import { parseLayerQuery } from "./parse";
+import { nearestWaters, type ParcelRings } from "@/features/parcel/water";
+import { fetchWaterFeatures } from "@/features/parcel/water-tiles";
+import { parseLayerQuery, parseRings } from "./parse";
+
+// Wody w okolicy działki (kafle OSM z OpenFreeMap) i odległość od krawędzi obrysu
+// do najbliższej każdego rodzaju.
+async function waterLayer(
+  rings: ParcelRings,
+  bbox: [number, number, number, number],
+) {
+  try {
+    return NextResponse.json(
+      nearestWaters(rings, await fetchWaterFeatures(bbox)),
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Nie udało się pobrać danych o wodach.",
+      },
+      { status: 502 },
+    );
+  }
+}
 
 export async function POST(
   req: Request,
@@ -21,6 +46,17 @@ export async function POST(
       return NextResponse.json({ error: query }, { status: 400 });
     }
     const { lat, lon, bbox } = query;
+
+    if (layer === "water") {
+      const rings = parseRings((body as { rings?: unknown }).rings);
+      if (!rings) {
+        return NextResponse.json(
+          { error: "Brak lub niepoprawny obrys działki (rings)." },
+          { status: 400 },
+        );
+      }
+      return waterLayer(rings, bbox);
+    }
 
     let res: Response;
 

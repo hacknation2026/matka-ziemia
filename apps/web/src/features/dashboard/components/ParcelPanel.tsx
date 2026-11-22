@@ -14,7 +14,7 @@ type Props = {
   onSave?: (parcelId: string) => void;
   submitting?: boolean;
   error?: string;
-  /** Wynik analizy pod formularzem. */
+  /** Wyniki pod formularzem (np. odległość od wody). */
   children?: React.ReactNode;
 };
 

@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  CausesList,
+  ConfidenceInfo,
+  RecommendationsList,
   ParcelPanel,
   VerdictCard,
+  type CausesResult,
+  type Confidence,
   type ReportContent,
   type Verdict,
 } from "@/features/dashboard";
@@ -15,6 +20,11 @@ import {
 import type { WaterAssessment } from "@/features/water-assessment";
 import { formatDatePl } from "@/lib/formatDate";
 import { validateAnalysis, type AnalysisParams } from "../lib/analysis";
+import { identifyCauses } from "../lib/causes";
+import { assessConfidence } from "../lib/confidence";
+import { recommend } from "../lib/recommendations";
+import type { WaterResult } from "@/features/parcel/water";
+import WaterDistanceCard from "./WaterDistanceCard";
 
 /** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
 export type NewReport = Omit<ReportContent, "nazwa">;
@@ -31,13 +41,20 @@ type Props = Omit<
   onParcel: (positions: ParcelPositions, id: string) => void;
   /** Zapisuje raport; zwraca true, gdy się udało. */
   onAddReport: (report: NewReport) => Promise<boolean>;
+  /** Działka pokazana na mapie – pod formularzem liczymy dla niej odległość od wody. */
+  parcel?: ParcelPositions;
 };
 
 // Pobiera ocenę wody; rzuca Error z komunikatem z API.
 async function requestAssessment(
   { id, crop, analysisDate }: AnalysisParams,
   signal: AbortSignal,
-): Promise<Verdict> {
+): Promise<{
+  assessment: WaterAssessment;
+  verdict: Verdict;
+  causes: CausesResult;
+  confidence: Confidence;
+}> {
   const q = new URLSearchParams({ id, uprawa: crop, data: analysisDate });
   const res = await fetch(`/api/ocena-wodna?${q}`, { signal });
   const body = await res.json().catch(() => null);
@@ -52,21 +69,41 @@ async function requestAssessment(
     );
   }
   const { class: cls, label, reasons, notes } = assessment.steps.verdict;
-  return { class: cls, label, reasons, notes };
+  return {
+    assessment,
+    verdict: { class: cls, label, reasons, notes },
+    causes: identifyCauses(assessment),
+    confidence: assessConfidence(assessment),
+  };
 }
 
 export default function ParcelAnalysisPanel({
   onParcel,
   onAddReport,
+  parcel,
   ...props
 }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{
     params: AnalysisParams;
+    /** Obrys z tej analizy – po nim dopasowujemy wynik karty „Odległość od wody”. */
+    positions: ParcelPositions;
+    assessment: WaterAssessment;
     verdict: Verdict;
+    causes: CausesResult;
+    confidence: Confidence;
   }>();
   const [report, setReport] = useState<"idle" | "adding" | "added">("idle");
+  const [water, setWater] = useState<{
+    parcel: ParcelPositions;
+    data: WaterResult | null;
+  }>();
+  // undefined – wody dla tej działki jeszcze się wczytują
+  const waterData =
+    result && water?.parcel === result.positions ? water.data : undefined;
+  const recommendations =
+    result && recommend(result.assessment, result.causes, waterData);
   const busy = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -95,8 +132,9 @@ export default function ParcelAnalysisPanel({
       if (controller.signal.aborted) return;
       onParcel(positions, params.id);
       try {
-        const verdict = await requestAssessment(params, controller.signal);
-        if (!controller.signal.aborted) setResult({ params, verdict });
+        const assessed = await requestAssessment(params, controller.signal);
+        if (!controller.signal.aborted)
+          setResult({ params, positions, ...assessed });
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(`Ocena wody: ${parcelErrorMessage(err)}`);
@@ -118,6 +156,15 @@ export default function ParcelAnalysisPanel({
       uprawa: result.params.crop,
       data_analizy: result.params.analysisDate,
       werdykt: result.verdict,
+      przyczyny: result.causes,
+      pewnosc: result.confidence,
+      // brak wyniku wód w chwili zapisu traktujemy jak brak danych (w raporcie nie ma „wczytuje się”)
+      wody: waterData ?? undefined,
+      rekomendacje: recommend(
+        result.assessment,
+        result.causes,
+        waterData ?? null,
+      ),
     });
     setReport(ok ? "added" : "idle");
   };
@@ -139,6 +186,11 @@ export default function ParcelAnalysisPanel({
             {formatDatePl(result.params.analysisDate)}
           </p>
           <VerdictCard verdict={result.verdict} />
+          <ConfidenceInfo value={result.confidence} />
+          <h3 className="mt-1 text-sm font-bold">Przyczyny</h3>
+          <CausesList result={result.causes} />
+          <h3 className="mt-1 text-sm font-bold">Rekomendacje</h3>
+          {recommendations && <RecommendationsList result={recommendations} />}
           <button
             type="button"
             onClick={addReport}
@@ -153,6 +205,7 @@ export default function ParcelAnalysisPanel({
           </button>
         </section>
       )}
+      <WaterDistanceCard parcel={parcel} onLoaded={setWater} />
     </ParcelPanel>
   );
 }
