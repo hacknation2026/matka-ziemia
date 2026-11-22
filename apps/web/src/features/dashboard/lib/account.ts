@@ -9,11 +9,17 @@ export function initials(nameOrEmail: string) {
   return letters.toUpperCase();
 }
 
-// Nazwa do menu konta: Google podaje full_name/name, rejestracja e-mailem — username.
+// Nazwa do menu konta: display_name ustawia użytkownik w Ustawieniach (osobny klucz, bo
+// full_name/name Google nadpisuje przy każdym logowaniu), rejestracja e-mailem daje username.
 export function displayName(
   meta: Record<string, unknown> | undefined,
 ): string | undefined {
-  for (const value of [meta?.full_name, meta?.name, meta?.username]) {
+  for (const value of [
+    meta?.display_name,
+    meta?.full_name,
+    meta?.name,
+    meta?.username,
+  ]) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return undefined;

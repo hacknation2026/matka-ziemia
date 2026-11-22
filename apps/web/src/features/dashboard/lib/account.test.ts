@@ -21,6 +21,11 @@ describe("displayName", () => {
     );
     expect(displayName({ username: "jankowalski" })).toBe("jankowalski");
   });
+  it("nazwa ustawiona w Ustawieniach wygrywa z nazwą z Google", () => {
+    expect(
+      displayName({ display_name: "Janek", full_name: "Jan Kowalski" }),
+    ).toBe("Janek");
+  });
   it("pomija puste i nietekstowe wartości", () => {
     expect(displayName({ full_name: "  ", username: 5 })).toBeUndefined();
     expect(displayName(undefined)).toBeUndefined();

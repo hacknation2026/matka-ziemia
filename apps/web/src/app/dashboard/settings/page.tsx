@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppBar, displayName, Rail, SettingsPanel } from "@/features/dashboard";
-import { logout } from "../actions";
+import { deleteAccount, logout } from "../actions";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -25,7 +25,9 @@ export default async function SettingsPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <SettingsPanel
           email={data.claims.email}
-          username={data.claims.user_metadata?.username}
+          name={account.name}
+          logoutAction={logout}
+          deleteAccountAction={deleteAccount}
           hasPassword={(
             (data.claims.app_metadata?.providers as string[] | undefined) ?? []
           ).includes("email")}
