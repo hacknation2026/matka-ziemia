@@ -1,3 +1,4 @@
+import type { ParcelPositions } from "@/features/maps";
 import type { WaterResult } from "@/features/parcel/water";
 import type { DataSource } from "@/features/water-assessment";
 import { formatDatePl } from "@/lib/formatDate";
@@ -34,6 +35,8 @@ export type ReportContent = {
   ograniczenia?: string[];
   /** Powierzchnia działki [ha]; brak w raportach zapisanych przed jej dodaniem. */
   powierzchnia_ha?: number;
+  /** obrys działki do mapki w raporcie (starsze raporty go nie mają) */
+  obrys?: ParcelPositions;
 };
 
 export type Report = {

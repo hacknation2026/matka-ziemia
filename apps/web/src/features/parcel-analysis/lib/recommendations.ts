@@ -101,7 +101,7 @@ export function recommend(
       items.push({
         group: "retencja",
         title: "Pas zieleni wzdłuż cieku",
-        text: `${WATER_LABELS[flowing.kind]}${flowing.name ? ` ${flowing.name}` : ""} jest ${num(flowing.distance_m)} m od działki. Pas trawy lub zadrzewień (strefa buforowa) wzdłuż brzegu spowalnia odpływ wody i chroni ją przed zanieczyszczeniem.`,
+        text: `${WATER_LABELS[flowing.kind]}${flowing.name ? ` ${flowing.name}` : ""} jest ${num(flowing.distance_m)} m od działki. Pas trawy lub zadrzewień (strefa buforowa) wzdłuż brzegu spowalnia odpływ wody, ogranicza erozję brzegu i zatrzymuje nawozy spływające z pola, zanim trafią do wody.`,
         signal: `ciek ≤ ${BUFFER_M} m od działki`,
       });
     }
@@ -171,7 +171,7 @@ export function recommend(
       items.push({
         group: "retencja",
         title: "Pas zadarniony w miejscu odpływu",
-        text: `Najwięcej wody opuszcza działkę w jej ${sidePl(terrain.outflow.side_deg)} części – spływa tam woda z ok. ${num(terrain.outflow.catchment_m2 / 10_000)} ha. Pas trawy (co najmniej kilka metrów szerokości) albo niski próg ziemny w tym miejscu spowolni odpływ i zatrzyma glebę.`,
+        text: `Najwięcej wody opuszcza działkę w jej ${sidePl(terrain.outflow.side_deg)} części – spływa tam woda z ok. ${num(terrain.outflow.catchment_m2 / 10_000)} ha. Pas trawy (co najmniej kilka metrów szerokości) albo niski próg ziemny w tym miejscu spowolni spływ wody i ograniczy erozję gleby (zmywanie ziemi z pola).`,
         signal: `miejsce odpływu z działki (D8 na NMT), spadek ${num(terrain.slope.median_pct)}%`,
       });
     }
@@ -186,7 +186,7 @@ export function recommend(
       items.push({
         group: "retencja",
         title: "Woda spływa z działki",
-        text: `Działka leży średnio ${num(terrain.relative_m)} m wyżej niż otoczenie – woda z niej ucieka, a nie napływa. Najwięcej da zatrzymanie wody w samej glebie (próchnica, osłona gleby, zob. agrotechnika).`,
+        text: `Działka leży średnio ${num(terrain.relative_m)} m wyżej niż otoczenie – woda z niej ucieka, a nie napływa. Najwięcej da zatrzymanie wody w samej glebie (więcej próchnicy, gleba przykryta roślinami lub resztkami; zob. agrotechnika).`,
         signal: `działka ${num(terrain.relative_m)} m powyżej otoczenia (NMT)`,
       });
     }
@@ -216,7 +216,7 @@ export function recommend(
     items.push({
       group: "agrotechnika",
       title: "Zwiększ pojemność wodną gleby",
-      text: `Gleba kat. ${mineral.category} zatrzymuje ok. ${num(mineral.taw.mid)} mm wody dostępnej (typowa gleba ok. ${TYPICAL_TAW_MM} mm). Międzyplony, pozostawianie resztek pożniwnych, obornik i ograniczenie intensywnej uprawy budują próchnicę, która zatrzymuje więcej wody. Efekt narasta przez kilka lat.`,
+      text: `Gleba kat. ${mineral.category} zatrzymuje ok. ${num(mineral.taw.mid)} mm wody dostępnej (typowa gleba ok. ${TYPICAL_TAW_MM} mm). Międzyplony, pozostawianie resztek pożniwnych, obornik i rzadsza, płytsza uprawa (np. bez orki) budują próchnicę, która zatrzymuje więcej wody. Efekt narasta przez kilka lat.`,
       signal: `gleba kat. ${mineral.category}${isCause("gleba") ? " i gleba przyczyną niedoboru" : ""}`,
     });
   }
@@ -246,7 +246,7 @@ export function recommend(
     items.push({
       group: "agrotechnika",
       title: "Ogranicz spływ wody z pola",
-      text: "Część opadów spływa po powierzchni. Uprawiaj i siej w poprzek spadku terenu, a w miejscu, którym woda opuszcza pole, zostaw pas zadarniony.",
+      text: "Część opadów spływa po powierzchni. Uprawiaj i siej w poprzek spadku terenu, a w miejscu, którym woda opuszcza pole, zostaw pas trawy szeroki na kilka metrów – ograniczy erozję gleby.",
       signal: "spływ powierzchniowy przyczyną niedoboru",
       tentative: true,
     });
@@ -274,7 +274,7 @@ export function recommend(
       items.push({
         group: "nawadnianie",
         title: "Nawadnianie",
-        text: `Rośliny są w stresie wodnym (Ks = ${num(w.ks)}). Jeśli możesz nawadniać: dawka netto ok. ${Math.round(net)} mm, brutto ok. ${Math.round(gross)} mm (ok. ${Math.round(gross) * 10} m³/ha). Tyle przyjmie warstwa ${Math.round(h * 100)} cm, którą zwilża deszczownia – więcej przecieknie w głąb.${mineral.category === "I" ? " Na glebie bardzo lekkiej podziel dawkę na mniejsze porcje." : ""}${inWindow ? "" : " Uwaga: to poza typowym okresem nawodnień tej uprawy – tylko przy tak silnym stresie."} Zanim zaczniesz, sprawdź prognozę: jeśli w ciągu 3 dni ma solidnie padać, poczekaj.`,
+        text: `Rośliny mają za mało wody i ograniczają wzrost (wskaźnik stresu Ks = ${num(w.ks)}; 1 = brak stresu). Jeśli możesz nawadniać: dawka netto ok. ${Math.round(net)} mm, brutto ok. ${Math.round(gross)} mm (ok. ${Math.round(gross) * 10} m³/ha). Tyle przyjmie warstwa ${Math.round(h * 100)} cm, którą zwilża deszczownia – więcej przecieknie w głąb.${mineral.category === "I" ? " Na glebie bardzo lekkiej podziel dawkę na mniejsze porcje." : ""}${inWindow ? "" : " Uwaga: to poza typowym okresem nawodnień tej uprawy – tylko przy tak silnym stresie."} Zanim zaczniesz, sprawdź prognozę: jeśli w ciągu 3 dni ma solidnie padać, poczekaj.`,
         signal: inWindow
           ? `Ks < 1 w okresie nawodnień (${a.inputs.crop.label})`
           : "Ks < 0,5 poza okresem nawodnień",

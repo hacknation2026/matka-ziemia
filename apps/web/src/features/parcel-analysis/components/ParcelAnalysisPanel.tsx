@@ -192,6 +192,7 @@ export default function ParcelAnalysisPanel({
       braki: result.assessment.missing,
       ograniczenia: result.assessment.limitations,
       powierzchnia_ha: result.assessment.parcel.areaHa,
+      obrys: result.positions,
       rekomendacje: recommend(
         result.assessment,
         result.causes,
