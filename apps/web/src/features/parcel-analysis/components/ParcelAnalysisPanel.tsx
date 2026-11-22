@@ -17,7 +17,8 @@ type Props = Omit<
   React.ComponentProps<typeof ParcelPanel>,
   "onSubmit" | "submitting" | "error"
 > & {
-  onParcel: (positions: ParcelPositions) => void;
+  /** Obrys i numer działki, dla której go pobrano. */
+  onParcel: (positions: ParcelPositions, id: string) => void;
 };
 
 export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
@@ -48,7 +49,7 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
         result.params.id,
         controller.signal,
       );
-      if (!controller.signal.aborted) onParcel(positions);
+      if (!controller.signal.aborted) onParcel(positions, result.params.id);
     } catch (err) {
       if (!controller.signal.aborted) setError(parcelErrorMessage(err));
     } finally {
