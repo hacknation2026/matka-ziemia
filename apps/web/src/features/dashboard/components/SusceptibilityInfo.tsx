@@ -8,7 +8,11 @@ export type Susceptibility = Pick<
   | "riskiestMonths"
   | "sensitivePeriod"
   | "eventCriterion"
->;
+> & {
+  /** Do wykresów w raporcie; brak w raportach zapisanych przed ich dodaniem. */
+  years?: { year: number; event: boolean }[];
+  monthlyStressShare?: SusceptibilityResult["monthlyStressShare"];
+};
 
 // Klasy jak w rekomendacjach: susza w ≥ 3 z 10 lat to co najmniej umiarkowana podatność [P].
 const level = (p: number) =>
