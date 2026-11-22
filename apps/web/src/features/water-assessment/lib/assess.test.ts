@@ -29,6 +29,7 @@ function deps(soilCode: number | null, dry2025 = false): Deps {
     },
     fetchSoil: async () => ({
       code: soilCode,
+      coverage: { shares: {}, pixels: 0, method: "punkt" as const },
       source: { name: "IUNG (test)", url: "", retrievedAt: "" },
     }),
     fetchVegetation: async () => {

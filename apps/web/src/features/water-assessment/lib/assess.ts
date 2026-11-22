@@ -19,7 +19,7 @@ import { computeKbw, type KbwResult } from "./kbw";
 import { KBW_THRESHOLDS_SOURCE } from "./kbwThresholds";
 import { type DailySeries, fetchDailyWeather, indexOf } from "./meteo";
 import { fetchVegetationIndices, type VegetationResult } from "./sentinel";
-import { fetchIungSoilCode } from "./soil";
+import { fetchIungSoil, type SoilCoverage } from "./soil";
 import { type DataSource, DataSourceError } from "./sources";
 import { analysisPeriods, REFERENCE_YEARS } from "./reference";
 import { computeSpi, SPI_PERIODS, type SpiValue } from "./spi";
@@ -40,14 +40,14 @@ export type AssessmentInput = {
 export type Deps = {
   getParcel: (id: string) => Promise<ParcelGeometry>;
   fetchWeather: typeof fetchDailyWeather;
-  fetchSoil: typeof fetchIungSoilCode;
+  fetchSoil: typeof fetchIungSoil;
   fetchVegetation: typeof fetchVegetationIndices;
 };
 
 const defaultDeps: Deps = {
   getParcel: getParcelById,
   fetchWeather: fetchDailyWeather,
-  fetchSoil: fetchIungSoilCode,
+  fetchSoil: fetchIungSoil,
   fetchVegetation: fetchVegetationIndices,
 };
 
@@ -66,6 +66,8 @@ export type WaterAssessment = {
     computedAt: string;
   };
   soil: SoilInfo | null;
+  /** Udział kategorii gleb IUNG w obrysie działki (krok 5). */
+  soilCoverage: SoilCoverage | null;
   steps: {
     /** Krok 1 */
     et0: { dayMm: number; last10DaysMm: number; last30DaysMm: number } | null;
@@ -195,14 +197,16 @@ export async function assessWaterSituation(
       fromDay(periods.dataStart),
       input.date,
     ),
-    deps.fetchSoil(centroid.lat, centroid.lon),
+    deps.fetchSoil(geom, centroid),
     deps.fetchVegetation(geom, bbox_4326, day, crop),
   ]);
 
   // Gleba (krok 5 – dane)
   let soil: SoilInfo | null = null;
+  let soilCoverage: SoilCoverage | null = null;
   if (soilR.status === "fulfilled") {
     sources.push(soilR.value.source);
+    soilCoverage = soilR.value.coverage;
     soil = soilFromIungCode(soilR.value.code);
     if (soil.kind === "organic") {
       missing.push(
@@ -210,11 +214,11 @@ export async function assessWaterSituation(
       );
     } else if (soil.kind === "non_agricultural") {
       missing.push(
-        `Mapa IUNG wskazuje w środku działki użytek nierolny (${soil.landUse}) – ocena gleby niemożliwa; sprawdź, czy działka jest użytkiem rolnym.`,
+        `Mapa IUNG wskazuje na większości działki użytek nierolny (${soil.landUse}) – ocena gleby niemożliwa; sprawdź, czy działka jest użytkiem rolnym.`,
       );
     } else if (soil.kind === "unknown") {
       missing.push(
-        "Brak kategorii gleby IUNG dla punktu działki – bilans gleby nie jest liczony, ocena opiera się tylko na KBW i SPI.",
+        "Brak kategorii gleby IUNG w obrysie działki – bilans gleby nie jest liczony, ocena opiera się tylko na KBW i SPI.",
       );
     }
   } else {
@@ -242,6 +246,7 @@ export async function assessWaterSituation(
       computedAt: new Date().toISOString(),
     },
     soil,
+    soilCoverage,
     steps: {
       et0: null,
       kbw: null,
@@ -437,6 +442,30 @@ function emptyVerdictInput() {
   };
 }
 
+function soilLimitation(c: SoilCoverage | null): string {
+  if (!c || c.method === "punkt")
+    return "Kategoria gleby z mapy IUNG odczytana w jednym punkcie (środek działki); działka może obejmować kilka gleb.";
+  const parts = Object.entries(c.shares)
+    .map(
+      ([code, s]) =>
+        `${SOIL_CODE_LABELS[Number(code)] ?? `kod ${code}`} ${Math.round(s * 100)}%`,
+    )
+    .join(", ");
+  return `Kategoria gleby to kategoria dominująca w obrysie działki (mapa IUNG 5 m): ${parts}. Bilans liczony dla kategorii dominującej.`;
+}
+
+const SOIL_CODE_LABELS: Record<number, string> = {
+  1: "kat. I",
+  2: "kat. II",
+  3: "kat. III",
+  4: "kat. IV",
+  5: "organiczne",
+  11: "las",
+  12: "wody",
+  13: "zabudowa",
+  14: "drogi",
+};
+
 function withLimitations(
   r: WaterAssessment,
   crop: CropParams,
@@ -444,7 +473,7 @@ function withLimitations(
   r.limitations.push(
     "Progi KBW IUNG ustalono dla wzoru parowania IUNG; liczymy KBW z ET0 FAO-56 (Open-Meteo) – porównanie z progiem jest przybliżone (brak kalibracji a + b·KBW).",
     `Opad i ET0 z siatki reanalizy ~10 km (punkt ${r.parcel.centroid.lat.toFixed(3)}°N ${r.parcel.centroid.lon.toFixed(3)}°E), nie z deszczomierza na działce – lokalne burze mogą być pominięte.`,
-    `Kategoria gleby z mapy IUNG odczytana w jednym punkcie (środek działki); działka może obejmować kilka gleb.`,
+    soilLimitation(r.soilCoverage),
     `Kalendarz faz uprawy (${crop.label}: start ${String(crop.seasonStart[1]).padStart(2, "0")}.${String(crop.seasonStart[0]).padStart(2, "0")}, fazy ${crop.stages.join("/")} dni) jest typowy dla Polski, nie zaobserwowany na działce.`,
     "Bilans pomija podsiąk z wód gruntowych (CR = 0) i nawadnianie – na glebach dolinowych przy rowach model może zawyżać suszę.",
     "Metoda SCS-CN nie uwzględnia nachylenia – na stokach spływ jest niedoszacowany.",
