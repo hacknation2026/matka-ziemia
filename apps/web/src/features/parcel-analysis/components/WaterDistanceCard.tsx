@@ -19,8 +19,11 @@ const formatDistance = (m: number) =>
 // Odległość od krawędzi działki do najbliższej rzeki, rowu, jeziora itd. (dane OSM).
 export default function WaterDistanceCard({
   parcel,
+  onLoaded,
 }: {
   parcel?: ParcelPositions;
+  /** Wynik dla działki (null – błąd); z niego liczymy rekomendacje retencyjne. Musi być stabilny (np. setState). */
+  onLoaded?: (r: { parcel: ParcelPositions; data: WaterResult | null }) => void;
 }) {
   // Wynik zapamiętujemy razem z działką – „ładowanie” wyliczamy,
   // zamiast ustawiać stan synchronicznie w efekcie.
@@ -34,9 +37,13 @@ export default function WaterDistanceCard({
     if (!parcel) return;
     const controller = new AbortController();
     fetchParcelLayer("water", parcel, controller.signal)
-      .then((data) => setLoaded({ parcel, data: data as WaterResult }))
+      .then((data) => {
+        setLoaded({ parcel, data: data as WaterResult });
+        onLoaded?.({ parcel, data: data as WaterResult });
+      })
       .catch((err) => {
         if (controller.signal.aborted) return; // nowa działka
+        onLoaded?.({ parcel, data: null });
         setLoaded({
           parcel,
           error:
@@ -44,7 +51,7 @@ export default function WaterDistanceCard({
         });
       });
     return () => controller.abort();
-  }, [parcel]);
+  }, [parcel, onLoaded]);
 
   if (!parcel) return null;
   const current = loaded?.parcel === parcel ? loaded : undefined;
