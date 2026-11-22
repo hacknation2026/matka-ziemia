@@ -19,12 +19,12 @@ export default function WaterList({ data }: { data: WaterResult }) {
   });
   if (found.length === 0)
     return (
-      <p className="mt-2 text-sm text-muted">
+      <p className="text-sm text-muted">
         Brak wód w promieniu {formatDistance(data.radius_m)} od działki.
       </p>
     );
   return (
-    <ul className="mt-2 flex flex-col divide-y divide-line text-sm">
+    <ul className="-my-2 flex flex-col divide-y divide-line text-sm">
       {found.map((w) => (
         <li key={w.kind} className="flex items-baseline gap-3 py-2">
           <span className="min-w-0 flex-1">

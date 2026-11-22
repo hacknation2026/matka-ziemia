@@ -343,7 +343,7 @@ export default function DashboardView({
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           <div
             ref={sheetRef}
-            className={`overflow-hidden bg-white max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:flex max-md:max-h-full max-md:flex-col max-md:rounded-t-[24px] max-md:shadow-[0_-10px_30px_-20px_rgb(0_0_0/0.35)] md:shrink-0 md:transition-[width] md:duration-300 ${
+            className={`overflow-hidden bg-white max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:flex max-md:max-h-full max-md:flex-col max-md:rounded-t-[24px] max-md:shadow-[0_-10px_30px_-20px_rgb(0_0_0/0.35)] md:shrink-0 md:transition-[width] md:duration-300 ${
               open ? "md:w-[360px]" : "md:w-0"
             }`}
           >
@@ -393,9 +393,10 @@ export default function DashboardView({
                 open ? "max-md:grid-rows-[1fr]" : "max-md:grid-rows-[0fr]"
               }`}
             >
+              {/* telefon: treść wyższa niż arkusz (Pogoda, wynik analizy) przewija się w nim */}
               <div
                 ref={sheetContentRef}
-                className="min-h-0 overflow-hidden md:h-full"
+                className="min-h-0 overflow-hidden max-md:overflow-y-auto max-md:overscroll-contain md:h-full"
               >
                 {/* panele zostają zamontowane, żeby nie gubić wpisanych danych */}
                 <div className={section === SEARCH ? "md:h-full" : "hidden"}>
@@ -467,11 +468,12 @@ export default function DashboardView({
             )}
           </main>
         </div>
-        {/* Wybór działki w prawym górnym rogu; na desktopie nad mapą, na telefonie pod górnym paskiem */}
+        {/* Wybór działki w prawym górnym rogu; na desktopie nad mapą, na telefonie pod górnym paskiem.
+            Nad otwartym raportem go nie ma — zasłaniałby tytuł, a raport i tak nie pokazuje mapy. */}
         <div
           className={`pointer-events-none absolute inset-y-0 right-0 left-0 transition-[left] duration-300 ${
             open ? "md:left-[360px]" : "md:left-0"
-          }`}
+          } ${shownReport ? "hidden" : ""}`}
         >
           <ParcelSelector
             parcels={parcels}
