@@ -10,12 +10,14 @@
     "test": "jest"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "catalog:",
     "@matka-ziemia/shared": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "geotiff": "catalog:",
     "leaflet": "catalog:",
     "next": "16.4.6",
+    "pbf": "catalog:",
     "proj4": "catalog:",
     "react": "19.3.0",
     "react-dom": "19.3.0",

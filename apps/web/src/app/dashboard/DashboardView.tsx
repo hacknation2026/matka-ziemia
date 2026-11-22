@@ -387,6 +387,7 @@ export default function DashboardView({
                     onSave={save}
                     onParcel={showParcel}
                     onAddReport={addReport}
+                    parcel={parcel}
                   />
                 </div>
                 <div className={section === SAVED ? "md:h-full" : "hidden"}>

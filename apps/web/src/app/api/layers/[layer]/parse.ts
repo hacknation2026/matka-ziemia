@@ -1,6 +1,8 @@
 // Walidacja ciała POST /api/layers/[layer]: { centroid: {lat, lon}, bbox_4326?: [minLon, minLat, maxLon, maxLat] }.
 // Współrzędne trafiają do adresów usług zewnętrznych, więc przepuszczamy tylko liczby w zakresie.
 
+import type { ParcelRings } from "@/features/parcel/water";
+
 export type LayerQuery = {
   lat: number;
   lon: number;
@@ -37,4 +39,26 @@ export function parseLayerQuery(body: unknown): LayerQuery | string {
       ? (b as LayerQuery["bbox"])
       : [lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01],
   };
+}
+
+// Obrys działki dla warstwy „water”: poligony → pierścienie (≥ 3 punkty) → [lat, lon].
+export function parseRings(value: unknown): ParcelRings | null {
+  const isPoint = (p: unknown) =>
+    Array.isArray(p) &&
+    p.length === 2 &&
+    inRange(p[0], -90, 90) &&
+    inRange(p[1], -180, 180);
+  const ok =
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (poly) =>
+        Array.isArray(poly) &&
+        poly.length > 0 &&
+        poly.every(
+          (ring) =>
+            Array.isArray(ring) && ring.length >= 3 && ring.every(isPoint),
+        ),
+    );
+  return ok ? (value as ParcelRings) : null;
 }

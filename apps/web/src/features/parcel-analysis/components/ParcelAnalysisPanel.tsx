@@ -21,6 +21,7 @@ import { formatDatePl } from "@/lib/formatDate";
 import { validateAnalysis, type AnalysisParams } from "../lib/analysis";
 import { identifyCauses } from "../lib/causes";
 import { assessConfidence } from "../lib/confidence";
+import WaterDistanceCard from "./WaterDistanceCard";
 
 /** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
 export type NewReport = Omit<ReportContent, "nazwa">;
@@ -37,6 +38,8 @@ type Props = Omit<
   onParcel: (positions: ParcelPositions, id: string) => void;
   /** Zapisuje raport; zwraca true, gdy się udało. */
   onAddReport: (report: NewReport) => Promise<boolean>;
+  /** Działka pokazana na mapie – pod formularzem liczymy dla niej odległość od wody. */
+  parcel?: ParcelPositions;
 };
 
 // Pobiera ocenę wody; rzuca Error z komunikatem z API.
@@ -72,6 +75,7 @@ async function requestAssessment(
 export default function ParcelAnalysisPanel({
   onParcel,
   onAddReport,
+  parcel,
   ...props
 }: Props) {
   const [submitting, setSubmitting] = useState(false);
@@ -174,6 +178,7 @@ export default function ParcelAnalysisPanel({
           </button>
         </section>
       )}
+      <WaterDistanceCard parcel={parcel} />
     </ParcelPanel>
   );
 }
