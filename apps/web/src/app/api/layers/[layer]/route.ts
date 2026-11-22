@@ -1,44 +1,29 @@
 import { NextResponse } from "next/server";
-import {
-  nearestWaters,
-  overpassQuery,
-  parseOverpass,
-  type ParcelRings,
-} from "@/features/parcel/water";
+import { nearestWaters, type ParcelRings } from "@/features/parcel/water";
+import { fetchWaterFeatures } from "@/features/parcel/water-tiles";
 import { parseLayerQuery, parseRings } from "./parse";
 
-// Publiczne instancje Overpass (OSM) – druga na wypadek przeciążenia pierwszej.
-const OVERPASS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
-];
-
-// Wody w okolicy działki z OSM i odległość od krawędzi obrysu do najbliższej każdego rodzaju.
+// Wody w okolicy działki (kafle OSM z OpenFreeMap) i odległość od krawędzi obrysu
+// do najbliższej każdego rodzaju.
 async function waterLayer(
   rings: ParcelRings,
   bbox: [number, number, number, number],
 ) {
-  const body = new URLSearchParams({ data: overpassQuery(bbox) });
-  let lastError = "Overpass nie odpowiada";
-  for (const url of OVERPASS) {
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        body,
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) {
-        lastError = `Overpass HTTP ${res.status}`;
-        continue;
-      }
-      return NextResponse.json(
-        nearestWaters(rings, parseOverpass(await res.json())),
-      );
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : lastError;
-    }
+  try {
+    return NextResponse.json(
+      nearestWaters(rings, await fetchWaterFeatures(bbox)),
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Nie udało się pobrać danych o wodach.",
+      },
+      { status: 502 },
+    );
   }
-  return NextResponse.json({ error: lastError }, { status: 502 });
 }
 
 export async function POST(

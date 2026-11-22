@@ -22,6 +22,9 @@ export const WATER_LABELS: Record<WaterKind, string> = {
   lake: "Jezioro / staw",
 };
 
+/** Do ilu metrów dalej szukamy nazwy dla bezimiennego najbliższego obiektu. */
+const NAME_MAX_GAP_M = 1000;
+
 /** Promień wyszukiwania wód od krawędzi działki. */
 export const WATER_RADIUS_M = 3000;
 
@@ -38,57 +41,65 @@ export type WaterResult = {
   nearest: Record<WaterKind, NearestWater | null>;
 };
 
-// Tagi OSM → nasz rodzaj wody.
-export function waterKind(tags: Record<string, string> = {}): WaterKind | null {
-  switch (tags.waterway) {
-    case "river":
-      return "river";
-    case "canal":
-      return "canal";
-    case "stream":
-      return "stream";
-    case "ditch":
-    case "drain":
-      return "ditch";
+// Klasy OpenMapTiles (warstwy „waterway” i „water” z kafli OSM) → nasz rodzaj wody.
+export function waterKind(
+  layer: "waterway" | "water",
+  cls: unknown,
+): WaterKind | null {
+  if (layer === "waterway") {
+    switch (cls) {
+      case "river":
+        return "river";
+      case "canal":
+        return "canal";
+      case "stream":
+        return "stream";
+      case "ditch":
+      case "drain":
+        return "ditch";
+    }
+    return null;
   }
-  return tags.natural === "water" ? "lake" : null;
+  switch (cls) {
+    case "river": // szeroka rzeka narysowana jako powierzchnia
+      return "river";
+    case "lake":
+    case "pond":
+    case "reservoir":
+    case "basin":
+      return "lake";
+  }
+  return null;
 }
 
-// Zapytanie Overpass o wody w prostokącie [s, w, n, e] powiększonym o promień.
-export function overpassQuery(
-  bbox: [number, number, number, number], // [minLon, minLat, maxLon, maxLat]
+/** Zoom kafli z pełną siecią cieków (rowy są dopiero od z14). */
+export const TILE_ZOOM = 14;
+
+// Kafle {x, y} (schemat XYZ) pokrywające bbox [minLon, minLat, maxLon, maxLat] powiększony o promień.
+export function tilesAround(
+  bbox: [number, number, number, number],
   radius_m = WATER_RADIUS_M,
-): string {
+  z = TILE_ZOOM,
+): { x: number; y: number }[] {
   const [minLon, minLat, maxLon, maxLat] = bbox;
   const midLat = (minLat + maxLat) / 2;
   const dLat = radius_m / 110_540;
   const dLon = radius_m / (111_320 * Math.cos((midLat * Math.PI) / 180));
-  const b = [minLat - dLat, minLon - dLon, maxLat + dLat, maxLon + dLon]
-    .map((n) => n.toFixed(6))
-    .join(",");
-  return `[out:json][timeout:20];(way["waterway"~"^(river|canal|stream|ditch|drain)$"](${b});way["natural"="water"](${b}););out tags geom;`;
-}
-
-type OverpassWay = {
-  type: string;
-  tags?: Record<string, string>;
-  geometry?: { lat: number; lon: number }[];
-};
-
-export function parseOverpass(json: {
-  elements?: OverpassWay[];
-}): WaterFeature[] {
-  return (json.elements ?? []).flatMap((el) => {
-    const kind = waterKind(el.tags);
-    if (el.type !== "way" || !kind || !el.geometry?.length) return [];
-    return [
-      {
-        kind,
-        name: el.tags?.name,
-        line: el.geometry.map((p): LatLng => [p.lat, p.lon]),
-      },
-    ];
-  });
+  const n = 2 ** z;
+  const tx = (lon: number) => Math.floor(((lon + 180) / 360) * n);
+  const ty = (lat: number) => {
+    const r = (lat * Math.PI) / 180;
+    return Math.floor(
+      ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n,
+    );
+  };
+  const tiles: { x: number; y: number }[] = [];
+  for (let x = tx(minLon - dLon); x <= tx(maxLon + dLon); x++) {
+    for (let y = ty(maxLat + dLat); y <= ty(minLat - dLat); y++) {
+      tiles.push({ x, y });
+    }
+  }
+  return tiles;
 }
 
 // --- geometria w lokalnym układzie metrycznym (wystarczająco dokładne do kilku km) ---
@@ -190,12 +201,31 @@ export function nearestWaters(
   const nearest = Object.fromEntries(
     WATER_KINDS.map((k) => [k, null]),
   ) as Record<WaterKind, NearestWater | null>;
+  // najbliższy obiekt z nazwą – szeroka rzeka ma bez nazwy brzeg (powierzchnię),
+  // a nazwę dopiero jej oś, kilkaset metrów dalej
+  const named: Partial<Record<WaterKind, NearestWater>> = {};
   for (const f of features) {
     const distance_m = Math.round(distanceToParcel(parcel, f.line));
     if (distance_m > radius_m) continue;
     const cur = nearest[f.kind];
     if (!cur || distance_m < cur.distance_m) {
       nearest[f.kind] = { name: f.name, distance_m };
+    }
+    const n = named[f.kind];
+    if (f.name && (!n || distance_m < n.distance_m)) {
+      named[f.kind] = { name: f.name, distance_m };
+    }
+  }
+  for (const k of WATER_KINDS) {
+    const cur = nearest[k];
+    const n = named[k];
+    if (
+      cur &&
+      !cur.name &&
+      n &&
+      n.distance_m - cur.distance_m <= NAME_MAX_GAP_M
+    ) {
+      cur.name = n.name;
     }
   }
   return { radius_m, nearest };

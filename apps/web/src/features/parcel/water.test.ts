@@ -1,7 +1,7 @@
 import {
   distanceToParcel,
   nearestWaters,
-  parseOverpass,
+  tilesAround,
   waterKind,
   type ParcelRings,
 } from "./water";
@@ -85,26 +85,42 @@ describe("nearestWaters", () => {
   });
 });
 
-describe("parseOverpass", () => {
-  it("mapuje tagi OSM i pomija obiekty bez geometrii", () => {
-    expect(waterKind({ waterway: "drain" })).toBe("ditch");
-    expect(waterKind({ natural: "water" })).toBe("lake");
-    expect(waterKind({ highway: "road" })).toBeNull();
-    const f = parseOverpass({
-      elements: [
-        {
-          type: "way",
-          tags: { waterway: "river", name: "Wisła" },
-          geometry: [{ lat: 1, lon: 2 }],
-        },
-        { type: "way", tags: { waterway: "river" } },
-        {
-          type: "way",
-          tags: { building: "yes" },
-          geometry: [{ lat: 1, lon: 2 }],
-        },
-      ],
-    });
-    expect(f).toEqual([{ kind: "river", name: "Wisła", line: [[1, 2]] }]);
+describe("nearestWaters – nazwy", () => {
+  it("bierze nazwę z bliskiego nazwanego obiektu, gdy najbliższy jest bez nazwy", () => {
+    const line = (dLon: number): [number, number][] => [
+      [LAT, LON + dLon],
+      [LAT + 0.001, LON + dLon],
+    ];
+    const r = nearestWaters(square, [
+      { kind: "river", line: line(0.002) }, // brzeg ~68 m, bez nazwy
+      { kind: "river", name: "Wisła", line: line(0.005) }, // oś ~270 m
+    ]);
+    expect(r.nearest.river).toEqual({ name: "Wisła", distance_m: 68 });
+  });
+});
+
+describe("waterKind", () => {
+  it("mapuje klasy OpenMapTiles i pomija resztę", () => {
+    expect(waterKind("waterway", "drain")).toBe("ditch");
+    expect(waterKind("waterway", "river")).toBe("river");
+    expect(waterKind("water", "pond")).toBe("lake");
+    expect(waterKind("water", "river")).toBe("river");
+    expect(waterKind("water", "ocean")).toBeNull();
+    expect(waterKind("waterway", undefined)).toBeNull();
+  });
+});
+
+describe("tilesAround", () => {
+  it("zwraca kafle z14 pokrywające działkę z promieniem 3 km", () => {
+    const tiles = tilesAround([21.0, 52.2, 21.001, 52.201]);
+    // kafel z14 przy 52°N ma ~1,5 km, więc ~6 km to 5–6 kafli na bok
+    const xs = new Set(tiles.map((t) => t.x));
+    const ys = new Set(tiles.map((t) => t.y));
+    expect(xs.size).toBeGreaterThanOrEqual(5);
+    expect(xs.size).toBeLessThanOrEqual(6);
+    expect(ys.size).toBeGreaterThanOrEqual(5);
+    expect(ys.size).toBeLessThanOrEqual(6);
+    // kafel z samą działką: x = floor((21+180)/360 · 2^14) = 9147
+    expect(xs.has(9147)).toBe(true);
   });
 });

@@ -97,7 +97,7 @@ export default function WaterDistanceCard({
         </ul>
       )}
       <p className="mt-2 text-[11px] text-muted">
-        Od krawędzi działki · dane © OpenStreetMap
+        Od krawędzi działki · dane © OpenStreetMap, OpenFreeMap
       </p>
     </section>
   );
