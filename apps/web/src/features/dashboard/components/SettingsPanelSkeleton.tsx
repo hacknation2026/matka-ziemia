@@ -16,12 +16,16 @@ export default function SettingsPanelSkeleton() {
         aria-hidden="true"
         className="mx-auto flex w-full max-w-xl flex-col gap-4 p-5 md:py-8"
       >
-        <div className="flex items-center gap-4 rounded-[20px] bg-tile p-4">
-          <div className="size-14 shrink-0 rounded-full bg-line motion-safe:animate-pulse" />
-          <div className="flex flex-col gap-2.5">
-            <div className={`h-4 w-32 ${BAR}`} />
-            <div className={`h-3.5 w-48 ${BAR}`} />
+        <div className="flex flex-col gap-4 rounded-[20px] bg-tile p-4">
+          <div className="flex items-center gap-4">
+            <div className="size-14 shrink-0 rounded-full bg-line motion-safe:animate-pulse" />
+            <div className="flex flex-col gap-2.5">
+              <div className={`h-4 w-32 ${BAR}`} />
+              <div className={`h-3.5 w-48 ${BAR}`} />
+            </div>
           </div>
+          <div className={`h-3.5 w-36 ${BAR}`} />
+          <div className={FIELD} />
         </div>
         <div className="flex flex-col gap-4 rounded-[20px] bg-tile p-4">
           <div className={`h-4 w-28 ${BAR}`} />
