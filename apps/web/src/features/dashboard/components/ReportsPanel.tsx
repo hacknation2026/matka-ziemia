@@ -1,7 +1,8 @@
 import { formatDatePl } from "@/lib/formatDate";
+import type { CausesResult } from "./CausesList";
 import { VerdictDot, type Verdict } from "./VerdictCard";
 
-/** Kolumna raporty.tresc. Na razie raport to tylko werdykt stanu wody. */
+/** Kolumna raporty.tresc: etap I (werdykt) i etap II (przyczyny). */
 export type ReportContent = {
   /** Nazwa działki (lub jej numer) + data analizy, nadana przy zapisie. */
   nazwa: string;
@@ -9,6 +10,8 @@ export type ReportContent = {
   uprawa: string;
   data_analizy: string;
   werdykt: Verdict;
+  /** Brak w raportach zapisanych przed dodaniem etapu II. */
+  przyczyny?: CausesResult;
 };
 
 export type Report = {

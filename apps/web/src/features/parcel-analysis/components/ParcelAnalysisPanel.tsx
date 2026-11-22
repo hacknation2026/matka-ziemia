@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  CausesList,
   ParcelPanel,
   VerdictCard,
+  type CausesResult,
   type ReportContent,
   type Verdict,
 } from "@/features/dashboard";
@@ -15,6 +17,7 @@ import {
 import type { WaterAssessment } from "@/features/water-assessment";
 import { formatDatePl } from "@/lib/formatDate";
 import { validateAnalysis, type AnalysisParams } from "../lib/analysis";
+import { identifyCauses } from "../lib/causes";
 
 /** Raport bez nazwy — nazwę nadaje rodzic, bo zna nazwy zapisanych działek. */
 export type NewReport = Omit<ReportContent, "nazwa">;
@@ -37,7 +40,7 @@ type Props = Omit<
 async function requestAssessment(
   { id, crop, analysisDate }: AnalysisParams,
   signal: AbortSignal,
-): Promise<Verdict> {
+): Promise<{ verdict: Verdict; causes: CausesResult }> {
   const q = new URLSearchParams({ id, uprawa: crop, data: analysisDate });
   const res = await fetch(`/api/ocena-wodna?${q}`, { signal });
   const body = await res.json().catch(() => null);
@@ -52,7 +55,10 @@ async function requestAssessment(
     );
   }
   const { class: cls, label, reasons, notes } = assessment.steps.verdict;
-  return { class: cls, label, reasons, notes };
+  return {
+    verdict: { class: cls, label, reasons, notes },
+    causes: identifyCauses(assessment),
+  };
 }
 
 export default function ParcelAnalysisPanel({
@@ -65,6 +71,7 @@ export default function ParcelAnalysisPanel({
   const [result, setResult] = useState<{
     params: AnalysisParams;
     verdict: Verdict;
+    causes: CausesResult;
   }>();
   const [report, setReport] = useState<"idle" | "adding" | "added">("idle");
   const busy = useRef(false);
@@ -95,8 +102,8 @@ export default function ParcelAnalysisPanel({
       if (controller.signal.aborted) return;
       onParcel(positions, params.id);
       try {
-        const verdict = await requestAssessment(params, controller.signal);
-        if (!controller.signal.aborted) setResult({ params, verdict });
+        const assessed = await requestAssessment(params, controller.signal);
+        if (!controller.signal.aborted) setResult({ params, ...assessed });
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(`Ocena wody: ${parcelErrorMessage(err)}`);
@@ -118,6 +125,7 @@ export default function ParcelAnalysisPanel({
       uprawa: result.params.crop,
       data_analizy: result.params.analysisDate,
       werdykt: result.verdict,
+      przyczyny: result.causes,
     });
     setReport(ok ? "added" : "idle");
   };
@@ -139,6 +147,8 @@ export default function ParcelAnalysisPanel({
             {formatDatePl(result.params.analysisDate)}
           </p>
           <VerdictCard verdict={result.verdict} />
+          <h3 className="mt-1 text-sm font-bold">Przyczyny</h3>
+          <CausesList result={result.causes} />
           <button
             type="button"
             onClick={addReport}
