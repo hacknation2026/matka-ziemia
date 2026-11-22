@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { parseLayerQuery } from "./parse";
 
 export async function POST(
   req: Request,
@@ -6,10 +7,20 @@ export async function POST(
 ) {
   try {
     const { layer } = await params;
-    const { centroid, bbox_4326 } = await req.json();
-
-    const lat = centroid?.lat ?? 52.23;
-    const lon = centroid?.lon ?? 21.01;
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Niepoprawne dane zapytania (oczekiwano JSON)." },
+        { status: 400 },
+      );
+    }
+    const query = parseLayerQuery(body);
+    if (typeof query === "string") {
+      return NextResponse.json({ error: query }, { status: 400 });
+    }
+    const { lat, lon, bbox } = query;
 
     let res: Response;
 
@@ -27,9 +38,11 @@ export async function POST(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             collections: ["sentinel-2-c1-l2a"],
-            bbox: bbox_4326 || [lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01],
+            bbox,
             limit: 1,
             query: { "eo:cloud_cover": { lt: 50 } },
+            // najnowsza scena – bez tego kolejność zależy od domyślnego sortowania usługi
+            sortby: [{ field: "properties.datetime", direction: "desc" }],
           }),
           signal: AbortSignal.timeout(8000),
         });
