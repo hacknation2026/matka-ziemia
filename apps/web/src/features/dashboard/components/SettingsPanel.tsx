@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "../lib/account";
 import { authErrorMessage } from "../lib/authErrors";
+import ConfirmDialog from "./ConfirmDialog";
 
 type Props = {
   email?: string;
@@ -15,7 +16,7 @@ type Props = {
   hasPassword: boolean;
   /** Akcje serwerowe z app/dashboard/actions. */
   logoutAction: () => Promise<void>;
-  /** Zwraca komunikat błędu; przy powodzeniu przekierowuje na /login. */
+  /** Zwraca komunikat błędu albo nic, gdy konto zostało usunięte. */
   deleteAccountAction: () => Promise<string | void>;
 };
 
@@ -34,6 +35,7 @@ export default function SettingsPanel({
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const changeName = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -92,21 +94,20 @@ export default function SettingsPanel({
   };
 
   const deleteAccount = async () => {
-    if (
-      !confirm(
-        "Usunąć konto na zawsze? Zapisane działki i raporty też zostaną usunięte. Tej operacji nie można cofnąć.",
-      )
-    )
-      return;
     setDeleting(true);
+    let error: string | void;
     try {
-      const error = await deleteAccountAction();
-      if (error) toast.error(error);
+      error = await deleteAccountAction();
     } catch {
-      toast.error("Nie udało się usunąć konta. Spróbuj ponownie.");
-    } finally {
-      setDeleting(false);
+      error = "Nie udało się usunąć konta. Spróbuj ponownie.";
     }
+    if (error) {
+      setDeleting(false);
+      toast.error(error);
+      return;
+    }
+    // ciasteczka sesji wyczyściła już akcja serwerowa
+    router.replace("/login");
   };
 
   return (
@@ -274,16 +275,28 @@ export default function SettingsPanel({
             </div>
             <button
               type="button"
-              onClick={deleteAccount}
-              disabled={deleting}
+              onClick={() => setConfirmingDelete(true)}
               aria-describedby="delete-hint"
               className="h-[50px] shrink-0 rounded-full px-5 text-base font-semibold text-[#c8452e] shadow-[inset_0_0_0_1px_#c8452e] transition hover:bg-[#c8452e] hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
             >
-              {deleting ? "Usuwam..." : "Usuń konto"}
+              Usuń konto
             </button>
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Usunąć konto na zawsze?"
+        confirmLabel="Usuń konto"
+        busyLabel="Usuwam..."
+        busy={deleting}
+        onConfirm={deleteAccount}
+        onCancel={() => setConfirmingDelete(false)}
+      >
+        Razem z kontem usuniemy Twoje zapisane działki i raporty. Tej operacji
+        nie można cofnąć.
+      </ConfirmDialog>
     </section>
   );
 }

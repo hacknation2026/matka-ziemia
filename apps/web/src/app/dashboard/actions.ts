@@ -10,8 +10,9 @@ export async function logout() {
 }
 
 // Usuwa konto zalogowanego użytkownika funkcją SQL delete_own_account;
-// jego działki i raporty znikają kaskadowo. Zwraca komunikat błędu,
-// a przy powodzeniu przekierowuje na /login.
+// jego działki i raporty znikają kaskadowo. Zwraca komunikat błędu albo nic.
+// Bez redirect(): klient woła tę akcję w try/catch, a redirect dociera tam jako
+// odrzucona obietnica i wyglądał jak błąd — na /login przenosi SettingsPanel.
 export async function deleteAccount(): Promise<string | void> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("delete_own_account");
@@ -21,5 +22,4 @@ export async function deleteAccount(): Promise<string | void> {
   }
   // konto już nie istnieje — czyścimy tylko ciasteczka sesji
   await supabase.auth.signOut({ scope: "local" });
-  redirect("/login");
 }
