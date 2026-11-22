@@ -191,3 +191,11 @@ export const CN_TABLE: Record<
   laki: [30, 58, 71, 78],
   ugor: [77, 86, 91, 94],
 };
+
+// Uprawa wzdłuż warstwic – ta sama tabela, kolumna „wzdłuż warstwic” [M] (teoria, krok 11a).
+// Łąki i ugór: tabela nie rozróżnia kierunku uprawy.
+export const CN_CONTOUR: typeof CN_TABLE = {
+  ...CN_TABLE,
+  zboza: [61, 73, 81, 84],
+  okopowe: [65, 75, 82, 86],
+};

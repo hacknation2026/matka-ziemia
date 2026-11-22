@@ -7,7 +7,7 @@ import {
   requestParcel,
   type ParcelPositions,
 } from "@/features/maps";
-import { validateAnalysis } from "../lib/analysis";
+import { buildReportUrl, validateAnalysis } from "../lib/analysis";
 
 // Podłącza formularz ParcelPanel do pobierania obrysu z /apidzialki.
 // Obrys trafia do rodzica przez `onParcel` (mapa rysuje go i przybliża widok),
@@ -15,7 +15,7 @@ import { validateAnalysis } from "../lib/analysis";
 // prosto do ParcelPanel.
 type Props = Omit<
   React.ComponentProps<typeof ParcelPanel>,
-  "onSubmit" | "submitting" | "error"
+  "onSubmit" | "submitting" | "error" | "report"
 > & {
   onParcel: (positions: ParcelPositions) => void;
 };
@@ -23,6 +23,7 @@ type Props = Omit<
 export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [report, setReport] = useState<{ href: string; label: string }>();
   const busy = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
 
@@ -48,7 +49,14 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
         result.params.id,
         controller.signal,
       );
-      if (!controller.signal.aborted) onParcel(positions);
+      if (!controller.signal.aborted) {
+        onParcel(positions);
+        const { crop, analysisDate } = result.params;
+        setReport({
+          href: buildReportUrl(result.params),
+          label: `${crop}, ${analysisDate.split("-").reverse().join(".")}`,
+        });
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(parcelErrorMessage(err));
     } finally {
@@ -63,6 +71,7 @@ export default function ParcelAnalysisPanel({ onParcel, ...props }: Props) {
       onSubmit={handleSubmit}
       submitting={submitting}
       error={error}
+      report={report}
     />
   );
 }

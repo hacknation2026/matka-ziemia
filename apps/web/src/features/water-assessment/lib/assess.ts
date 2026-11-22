@@ -16,7 +16,7 @@ import { type CropParams, findCrop } from "./crops";
 import { fromDay, toDay } from "./dates";
 import { cropStageAt } from "./etc";
 import { computeKbw, type KbwResult } from "./kbw";
-import { KBW_THRESHOLDS_SOURCE } from "./kbwThresholds";
+import { KBW_THRESHOLDS_SOURCE, type SoilCategory } from "./kbwThresholds";
 import { type DailySeries, fetchDailyWeather, indexOf } from "./meteo";
 import { fetchVegetationIndices, type VegetationResult } from "./sentinel";
 import { fetchIungSoilCode } from "./soil";
@@ -157,10 +157,29 @@ function climatologyRuns(
   return runs;
 }
 
+/** Dane pośrednie oceny – wejście dla kroków 10–14 (features/report). null = brak danych meteo. */
+export type AssessmentContext = {
+  series: DailySeries;
+  crop: CropParams;
+  day: number;
+  currentSeason: number;
+  referenceSeasons: [number, number];
+  /** null – gleba inna niż mineralna (brak bilansu). */
+  soil: (SoilForBalance & { category: SoilCategory }) | null;
+  climatology: ReadonlyMap<number, SeasonRun>;
+};
+
 export async function assessWaterSituation(
   input: AssessmentInput,
   deps: Deps = defaultDeps,
 ): Promise<WaterAssessment> {
+  return (await assessWithContext(input, deps)).assessment;
+}
+
+export async function assessWithContext(
+  input: AssessmentInput,
+  deps: Deps = defaultDeps,
+): Promise<{ assessment: WaterAssessment; ctx: AssessmentContext | null }> {
   const t0 = Date.now();
   const crop = findCrop(input.crop);
   if (!crop) throw new AssessmentInputError(`Nieznana uprawa: ${input.crop}`);
@@ -263,7 +282,7 @@ export async function assessWaterSituation(
       `Brak danych meteorologicznych (${errMsg(weatherR.reason)}) – nie można ocenić bilansu, SPI ani podatności.`,
     );
     result.timingMs = Date.now() - t0;
-    return withLimitations(result, crop);
+    return { assessment: withLimitations(result, crop), ctx: null };
   }
 
   const { series, sources: meteoSources } = weatherR.value;
@@ -398,23 +417,35 @@ export async function assessWaterSituation(
   result.steps.verdict = { ...verdict, sma };
 
   // Krok 9 – podatność z 10 lat
+  const ctxSoil = mineral
+    ? {
+        tawKat: mineral.taw.mid,
+        cnGroup: mineral.cnGroup,
+        category: mineral.category,
+      }
+    : null;
   result.steps.susceptibility = computeSusceptibility({
     series,
     seasons: periods.referenceSeasons,
     spiRefYears: periods.spiRefYears,
     crop,
-    soil: mineral
-      ? {
-          tawKat: mineral.taw.mid,
-          cnGroup: mineral.cnGroup,
-          category: mineral.category,
-        }
-      : null,
+    soil: ctxSoil,
     climatology,
   });
 
   result.timingMs = Date.now() - t0;
-  return withLimitations(result, crop);
+  return {
+    assessment: withLimitations(result, crop),
+    ctx: {
+      series,
+      crop,
+      day,
+      currentSeason: periods.currentSeason,
+      referenceSeasons: periods.referenceSeasons,
+      soil: ctxSoil,
+      climatology,
+    },
+  };
 }
 
 function sumEt0(series: DailySeries, from: number, to: number): number {

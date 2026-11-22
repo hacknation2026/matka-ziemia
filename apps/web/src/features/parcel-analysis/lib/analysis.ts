@@ -44,6 +44,11 @@ export function buildMapUrl({ id, crop, analysisDate }: AnalysisParams) {
   return `/map-parcel?${q.toString()}`;
 }
 
+export function buildReportUrl({ id, crop, analysisDate }: AnalysisParams) {
+  const q = new URLSearchParams({ id, crop, analysisDate });
+  return `/raport?${q.toString()}`;
+}
+
 type SearchParams = Record<string, string | string[] | undefined>;
 
 // Odczytuje parametry URL strony mapy; brak/niepoprawne wartości → undefined.

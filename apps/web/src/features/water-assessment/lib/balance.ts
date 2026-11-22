@@ -4,7 +4,7 @@
 // Spływ SCS-CN [M] e-poradnik cz. V rozdz. 4.4 z korektą wilgotności wg P5 (tab. 2) i wzorami
 // Chow i in. 1988 [L?]. Stres: Ks (FAO-56 równ. 84), SMI = 1 − Dr/TAW (skala EDO) [M].
 
-import { CN_TABLE, type CropParams } from "./crops";
+import { CN_CONTOUR, CN_TABLE, type CropParams } from "./crops";
 import { seasonStartDay } from "./dates";
 import { cropStageAt, type CropPhase } from "./etc";
 import { type DailySeries, indexOf } from "./meteo";
@@ -53,7 +53,19 @@ export type SeasonRun = {
   runoff: Float64Array;
 };
 
-export type SoilForBalance = { tawKat: number; cnGroup: 0 | 1 | 2 | 3 };
+export type SoilForBalance = {
+  tawKat: number;
+  cnGroup: 0 | 1 | 2 | 3;
+  /** Scenariusze rekomendacji – domyślnie wyłączone. Krok 12: dodatkowa retencja [mm]. */
+  tawExtra?: number;
+  /** Krok 12a: udział gleby przykrytej mulczem f_m (0–1). */
+  mulch?: number;
+  /** Krok 11a: uprawa wzdłuż warstwic (inna kolumna tabeli CN). */
+  contour?: boolean;
+};
+
+/** Fazy, w których dominuje parowanie z gleby (krok 12a): przed zwarciem łanu i od zbioru do siewu. */
+export const BARE_PHASES: readonly CropPhase[] = ["poczatkowa", "poza_sezonem"];
 
 // Bilans jednego sezonu: od 1.III, D_r = 0, do min(końca lutego, untilDay, końca danych).
 export function runSeason(
@@ -93,8 +105,12 @@ export function runSeason(
     const stage = cropStageAt(crop, day);
     const growing = GROWING.includes(stage.phase);
 
-    const etc = stage.kc * et0;
-    const taw = tawForRootDepth(soil.tawKat, stage.zr);
+    // Mulcz: każde 10% pokrycia zmniejsza parowanie z gleby o ok. 5% [L?] FAO-56 rozdz. 11.
+    const kc = BARE_PHASES.includes(stage.phase)
+      ? stage.kc * (1 - 0.5 * (soil.mulch ?? 0))
+      : stage.kc;
+    const etc = kc * et0;
+    const taw = tawForRootDepth(soil.tawKat, stage.zr) + (soil.tawExtra ?? 0);
     const p = depletionFraction(crop.p, etc);
     const raw = p * taw;
 
@@ -105,7 +121,8 @@ export function runSeason(
     let p5 = 0;
     for (let j = Math.max(0, i - 5); j < i; j++) p5 += series.precip[j];
     const cover = stage.phase === "poza_sezonem" ? "ugor" : crop.cnCover;
-    const cn = adjustCn(CN_TABLE[cover][soil.cnGroup], p5, growing);
+    const cnII = (soil.contour ? CN_CONTOUR : CN_TABLE)[cover][soil.cnGroup];
+    const cn = adjustCn(cnII, p5, growing);
     const ro = scsRunoff(pEff, cn);
 
     const ks = stressCoefficient(drPrev, taw, raw, p);

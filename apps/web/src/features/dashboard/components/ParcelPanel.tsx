@@ -14,6 +14,8 @@ type Props = {
   onSave?: (parcelId: string) => void;
   submitting?: boolean;
   error?: string;
+  /** Link do raportu dla ostatnio przeanalizowanej działki (uprawa i data w etykiecie). */
+  report?: { href: string; label: string };
 };
 
 export default function ParcelPanel({
@@ -24,6 +26,7 @@ export default function ParcelPanel({
   onSave,
   submitting,
   error,
+  report,
 }: Props) {
   const today = new Date().toISOString().slice(0, 10);
   const tenYearsAgo = `${new Date().getFullYear() - 10}${today.slice(4)}`;
@@ -142,6 +145,17 @@ export default function ParcelPanel({
           >
             {submitting ? "Pobieram działkę..." : "Analizuj działkę"}
           </button>
+
+          {report && (
+            <a
+              href={report.href}
+              target="_blank"
+              rel="noopener"
+              className="btn-ghost w-full text-center"
+            >
+              Otwórz raport ({report.label})
+            </a>
+          )}
         </form>
       </div>
     </aside>
