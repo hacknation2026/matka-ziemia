@@ -471,7 +471,9 @@ function withLimitations(
   crop: CropParams,
 ): WaterAssessment {
   r.limitations.push(
-    "Progi KBW IUNG ustalono dla wzoru parowania IUNG; liczymy KBW z ET0 FAO-56 (Open-Meteo) – porównanie z progiem jest przybliżone (brak kalibracji a + b·KBW).",
+    r.steps.kbw?.etMethod === "iung"
+      ? "KBW liczony z ETP wzorem IUNG (Doroszewski, Górski 1995) – zgodnie z progami SMSR, ale z temperatury i usłonecznienia z reanalizy (Open-Meteo, usłonecznienie modelowe), a nie ze stacji IMGW; wartości mogą się różnić od publikowanych przez SMSR."
+      : "Progi KBW IUNG ustalono dla wzoru parowania IUNG; liczymy KBW z ET0 FAO-56 (Open-Meteo) – porównanie z progiem jest przybliżone (brak kalibracji a + b·KBW).",
     `Opad i ET0 z siatki reanalizy ~10 km (punkt ${r.parcel.centroid.lat.toFixed(3)}°N ${r.parcel.centroid.lon.toFixed(3)}°E), nie z deszczomierza na działce – lokalne burze mogą być pominięte.`,
     soilLimitation(r.soilCoverage),
     `Kalendarz faz uprawy (${crop.label}: start ${String(crop.seasonStart[1]).padStart(2, "0")}.${String(crop.seasonStart[0]).padStart(2, "0")}, fazy ${crop.stages.join("/")} dni) jest typowy dla Polski, nie zaobserwowany na działce.`,

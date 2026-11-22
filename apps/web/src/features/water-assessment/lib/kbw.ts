@@ -1,4 +1,5 @@
-// Krok 2 – klimatyczny bilans wodny KBW = Σ(P − ET0) w oknie 6 dekad [M] i porównanie z progiem IUNG [L✓].
+// Krok 2 – klimatyczny bilans wodny KBW = Σ(P − ETP) w oknie 6 dekad [M] i porównanie z progiem IUNG [L✓].
+// ETP wzorem IUNG (etp.ts, przełącznik KBW_ET_METHOD); bez danych do wzoru – ET0 FAO-56.
 
 import { dayOf, fromDay, lastCompletedDekadEnd, partsOf } from "./dates";
 import {
@@ -8,7 +9,7 @@ import {
   type KbwCropGroup,
   type SoilCategory,
 } from "./kbwThresholds";
-import { type DailySeries, sumRange } from "./meteo";
+import { type DailySeries, kbwEvaporation, sumRange } from "./meteo";
 
 /** Odchylenie, poniżej którego wynik jest „na granicy progu” [P] – do kalibracji z SMSR (teoria, krok 2). */
 export const KBW_BORDER_MM = 20;
@@ -31,6 +32,8 @@ export type KbwResult = {
   status: KbwStatus;
   /** KBW < −50 mm – deficyt sygnalizujący początek suszy (bez rozstrzygania). */
   deficitSignal: boolean;
+  /** Parowanie w KBW: "iung" – ETP wzorem IUNG (zgodne z progami), "fao" – ET0 FAO-56. */
+  etMethod: "iung" | "fao";
 };
 
 // Okno 6 dekad kończące się na ostatniej pełnej dekadzie ≤ data analizy.
@@ -103,6 +106,7 @@ export function computeKbw(
     threshold,
     status,
     deficitSignal: kbw < KBW_SIGNAL_MM,
+    etMethod: kbwEvaporation(series).method,
   };
 }
 
