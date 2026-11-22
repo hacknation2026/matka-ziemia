@@ -25,7 +25,7 @@ Projekt Hacknation 2026.
 dla tego punktu i prostokąta aplikacja pobiera pogodę, wysokość terenu, dane glebowe
 i ostatnią scenę Sentinel-2. Szczegóły w sekcji [Źródła danych](#źródła-danych).
 
-**Korzyści dla użytkownika.** TODO — np. jedno miejsce na działki i warunki wodne bez
+**Korzyści dla użytkownika.** jedno miejsce na działki i warunki wodne bez
 szukania po wielu serwisach, działa na telefonie w polu.
 
 ## Funkcjonalności — gdzie w kodzie
@@ -107,9 +107,9 @@ Usługi: Vercel (hosting), Supabase (Auth, Postgres), usługi danych z sekcji wy
 
 | Źródło                     | Warunki                                                                                       |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
-| ULDK GUGiK                 | dane z państwowego zasobu geodezyjnego (PZGiK), udostępniane bezpłatnie — TODO: potwierdzić warunki |
+| ULDK GUGiK                 | dane z państwowego zasobu geodezyjnego (PZGiK),                                               |
 | Open-Meteo                 | dane CC BY 4.0; darmowe API do użytku niekomercyjnego                                         |
-| Sentinel-2 (Copernicus)    | wolne i otwarte; wymagany dopisek „Contains modified Copernicus Sentinel data [rok]”           |
+| Sentinel-2 (Copernicus)    | wolne i otwarte; wymagany dopisek „Contains modified Copernicus Sentinel data [rok]”          |
 | ISRIC SoilGrids            | CC BY 4.0                                                                                     |
 | Esri World Imagery         | warunki Esri; wymagane widoczne przypisanie źródła (w aplikacji pod ikoną © na mapie)         |
 | Biblioteki                 | licencje w tabeli wyżej                                                                       |
@@ -130,7 +130,73 @@ Usługi: Vercel (hosting), Supabase (Auth, Postgres), usługi danych z sekcji wy
   zoomu mapy, walidacja formularza, komunikaty błędów logowania.
 - **Obrys działki:** porównanie z obrysem w [Geoportalu](https://mapy.geoportal.gov.pl/) dla tego samego numeru.
 - **Pogoda:** te same współrzędne w [Open-Meteo](https://open-meteo.com/) lub porównanie z danymi IMGW.
-- **Wyniki i rekomendacje:** TODO — opis sposobu weryfikacji oceny ryzyka i raportów.
+
+## Skalowanie na wielu rolników w całej Polsce
+
+Prototyp pobiera wszystko na bieżąco i niczego nie buforuje — to wystarcza na pokaz, ale nie
+na tysiące użytkowników. Poniżej: jak jest teraz i co byłoby potrzebne.
+
+### Limity i dostępność zewnętrznych źródeł
+
+| Źródło            | Limit / ryzyko (stan na 11.2026)                                 | Jak to rozwiązać                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open-Meteo        | darmowo do 10 000 zapytań dziennie, tylko użytek niekomercyjny   | bufor po zaokrąglonych współrzędnych (komórka ~1–2 km, ważność 1 h — tyle trwa aktualizacja modeli); dalej plan komercyjny albo własna instancja (Open-Meteo jest open source) |
+| ISRIC SoilGrids   | „fair use” ok. 5 zapytań/min, częste niedostępności              | gleba się nie zmienia: pobrać raz na działkę i zapisać w bazie; docelowo jednorazowo pobrać rastry SoilGrids dla Polski i serwować je z własnej bazy (z datą pobrania) |
+| Open-Meteo Elevation | jak Open-Meteo                                                | wysokość jest stała: zapisać raz przy działce                                                                                               |
+| Earth Search (STAC) | bez gwarantowanego SLA                                         | Sentinel-2 przelatuje co ~5 dni: bufor na działkę ważny 1 dzień                                                                              |
+| ULDK GUGiK        | bez publicznego limitu, ale blokuje nadmiar zapytań z jednego IP | obrys już jest zapisywany we wspólnej tabeli `dzialki` — przed zapytaniem do ULDK sprawdzać bazę; obrysy zmieniają się rzadko                |
+
+Zasady ogólne:
+
+- **Buforowanie:** zamiana `POST /api/layers/*` na `GET` z zaokrąglonymi współrzędnymi w adresie
+  pozwala buforować odpowiedzi w CDN Vercela (`Cache-Control: s-maxage`, `stale-while-revalidate`)
+  — wielu rolników z tej samej okolicy dostaje jedną odpowiedź.
+- **Zapis wyników:** dane stałe (gleba, wysokość, obrys) i policzone wyniki trafiają do bazy
+  (`dzialki`, `raporty`), więc ponowne otwarcie działki nie odpytuje źródeł.
+- **Ograniczanie zapytań:** limit zapytań na użytkownika w route handlerach (np. Upstash Ratelimit
+  albo reguły Vercel Firewall), anulowanie zbędnych zapytań w przeglądarce (już jest — `AbortController`).
+- **Awarie źródeł:** przy błędzie pokazujemy ostatni zapisany wynik z datą zamiast pustego panelu;
+  krótszy timeout dla źródeł, które często nie odpowiadają.
+
+### Aktualizacja danych i czas odpowiedzi
+
+| Dane                 | Jak często się zmieniają | Proponowana aktualizacja                                    |
+| -------------------- | ------------------------ | ----------------------------------------------------------- |
+| Prognoza pogody      | co 1–3 h                 | bufor 1 h; nocne przeliczenie dla zapisanych działek        |
+| Pogoda historyczna   | raz dziennie             | raz dziennie                                                |
+| Sentinel-2           | co ~5 dni                | raz dziennie                                                |
+| Gleba, wysokość      | praktycznie stałe        | raz, przy zapisie działki                                   |
+| Obrys działki        | rzadko (podziały, scalenia) | przy zapisie; odświeżanie np. raz na kwartał             |
+
+- **Przeliczanie w tle:** zadanie cykliczne (Vercel Cron albo `pg_cron` w Supabase) w nocy liczy
+  ocenę i raporty dla zapisanych działek i zapisuje je w `raporty`. Rano rolnik dostaje gotowy wynik
+  z bazy, a zapytania do źródeł rozkładają się w czasie zamiast w szczycie.
+- **Czas odpowiedzi teraz** (pomiar 22.11.2026, bez bufora): ULDK 0,4–0,9 s, pogoda ~0,6 s,
+  satelita ~0,9 s, wysokość ~0,3 s, gleba do 8 s (timeout). Warstwy pobierane są równolegle,
+  więc czas to najwolniejsza z nich.
+- **Z buforem:** odpowiedź z CDN lub z bazy to dziesiątki milisekund i nie zależy od liczby
+  użytkowników ani od dostępności źródeł.
+- **Region serwera:** funkcje Vercela domyślnie działają w USA; ustawienie regionu `fra1`
+  (Frankfurt) skraca drogę do użytkowników w Polsce i do europejskich źródeł danych.
+- Next.js na Vercelu i Supabase skalują się automatycznie; przy dużym ruchu wąskim gardłem
+  są źródła danych, dlatego kluczowe jest buforowanie.
+
+### Koszty infrastruktury
+
+Orientacyjne ceny publiczne (11.2026, do weryfikacji przed wdrożeniem):
+
+| Pozycja                    | Prototyp | Rozwój (tysiące rolników)                                      |
+| -------------------------- | -------- | -------------------------------------------------------------- |
+| Vercel (hosting, CDN, cron) | 0 zł (Hobby) | plan Pro ok. 20 USD/mies. na członka zespołu + opłaty za ruch ponad limit |
+| Supabase (Auth, Postgres)  | 0 zł (Free) | plan Pro od ok. 25 USD/mies.; więcej przy dużej bazie i ruchu |
+| Open-Meteo                 | 0 zł     | plan komercyjny (opłata miesięczna zależna od liczby zapytań) albo własny serwer |
+| SoilGrids                  | 0 zł     | 0 zł przy własnej kopii rastrów; koszt miejsca w bazie / storage |
+| ULDK, Sentinel-2, Earth Search | 0 zł | 0 zł (dane publiczne)                                          |
+| Bufor / limitowanie (np. Upstash Redis) | — | od 0 zł (darmowy próg), potem płatność za zapytania  |
+| Własny serwer Open-Meteo (opcjonalnie) | — | VPS ok. 50–150 zł/mies. + miejsce na dane modeli            |
+
+Największy wpływ na koszty ma liczba zapytań do źródeł danych — buforowanie i nocne
+przeliczanie zmniejszają ją wielokrotnie, więc koszt rośnie wolniej niż liczba użytkowników.
 
 ## Stack
 
