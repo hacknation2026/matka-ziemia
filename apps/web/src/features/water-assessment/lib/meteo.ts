@@ -147,7 +147,8 @@ export async function fetchDailyWeather(
   const sources: DataSource[] = [
     {
       name: "Open-Meteo Historical Weather API (ERA5/ERA5-Land): opad, ET0 FAO-56, temperatura, usłonecznienie, długość dnia",
-      url: ARCHIVE_URL,
+      // link w raporcie: dokumentacja, bo samo API bez parametrów zwraca JSON z błędem
+      url: "https://open-meteo.com/en/docs/historical-weather-api",
       retrievedAt: new Date().toISOString(),
       detail: `${startDate} – ${endDate}, punkt ${la}°N ${lo}°E (siatka ~0,1°)`,
     },
@@ -171,7 +172,7 @@ export async function fetchDailyWeather(
       });
       sources.push({
         name: "Open-Meteo Forecast API – ostatnie dni (analiza bieżąca)",
-        url: FORECAST_URL,
+        url: "https://open-meteo.com/en/docs",
         retrievedAt: new Date().toISOString(),
         detail: `${filledFromForecast} ostatnich dni`,
       });
