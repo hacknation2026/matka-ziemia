@@ -25,6 +25,8 @@ type Props = {
   parcel?: ParcelPositions;
   /** Numer działki do nagłówka. */
   parcelId?: string;
+  /** Własna nazwa działki (jeśli ją nadano) — pokazywana zamiast numeru. */
+  parcelName?: string | null;
   /** Pogoda jest dla ostatniej zapisanej działki, bo żadnej nie wybrano. */
   isFallback?: boolean;
   /** „Zmień” przy ostatniej zapisanej działce (otwiera „Moje działki”). */
@@ -53,6 +55,7 @@ const dayLabel = (iso: string, i: number) =>
 export default function WeatherPanel({
   parcel,
   parcelId,
+  parcelName,
   isFallback,
   onChangeParcel,
   onEnterParcel,
@@ -144,7 +147,9 @@ export default function WeatherPanel({
         </h1>
         <p className="mt-px truncate text-[12.5px] text-muted">
           {parcelId
-            ? `Działka ${parcelId}`
+            ? parcelName
+              ? `${parcelName} · ${parcelId}`
+              : `Działka ${parcelId}`
             : here
               ? "Twoja lokalizacja"
               : "Warunki dla Twojego pola"}

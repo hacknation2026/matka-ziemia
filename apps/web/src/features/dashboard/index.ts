@@ -26,3 +26,4 @@ export type {
 } from "./components/RecommendationsList";
 export type { Confidence, Signal } from "./components/ConfidenceInfo";
 export { default as ConfirmDialog } from "./components/ConfirmDialog";
+export { default as ParcelSelector } from "./components/ParcelSelector";
