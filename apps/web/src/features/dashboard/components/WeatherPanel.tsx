@@ -1,326 +1,377 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ParcelPositions } from "@/features/maps";
-import { getParcelMeta } from "@/features/parcel/ParcelCentroid";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { createClient } from "@/lib/supabase/client";
+import { parseParcel, PolandMap, type ParcelPositions } from "@/features/maps";
+import { MascotGuide } from "@/features/mascot";
+import {
+  AppBar,
+  Rail,
+  SavedParcelsPanel,
+  WeatherPanel,
+  type SavedParcel,
+} from "@/features/dashboard";
+import { ParcelAnalysisPanel } from "@/features/parcel-analysis";
 
-// Odpowiedź Open-Meteo z /api/layers/meteo (tylko pola, których używamy).
-type Meteo = {
-  current?: {
-    temperature_2m?: number;
-    relative_humidity_2m?: number;
-    precipitation?: number;
-  };
-  daily?: {
-    time: string[];
-    temperature_2m_max: (number | null)[];
-    temperature_2m_min: (number | null)[];
-    precipitation_sum: (number | null)[];
-    et0_fao_evapotranspiration: (number | null)[];
-  };
+const SEARCH = "Mapa";
+const SAVED = "Moje działki";
+const WEATHER = "Pogoda";
+
+// Tytuł i podtytuł sekcji (górny pasek i arkusz na telefonie).
+const HEADINGS: Record<string, [string, string]> = {
+  [SAVED]: ["Moje działki", "Kliknij działkę, żeby pokazać ją na mapie"],
+  [WEATHER]: ["Pogoda", "Warunki dla wybranej działki"],
 };
+const DEFAULT_HEADING: [string, string] = [
+  "Sprawdź działkę",
+  "Ocena wody i rekomendacje",
+];
 
 type Props = {
-  /** Obrys działki pokazanej na mapie — dla jej środka pobieramy pogodę. */
-  parcel?: ParcelPositions;
-  /** Numer działki do nagłówka. */
-  parcelId?: string;
-  /** Pogoda jest dla ostatniej zapisanej działki, bo żadnej nie wybrano. */
-  isFallback?: boolean;
-  /** „Zmień” przy ostatniej zapisanej działce (otwiera „Moje działki”). */
-  onChangeParcel?: () => void;
-  /** „Wpisz numer działki” w pustym stanie (otwiera panel „Mapa”). */
-  onEnterParcel?: () => void;
+  name?: string;
+  email?: string;
+  logoutAction: () => Promise<void>;
+  parcels: SavedParcel[];
+  /** Panel otwarty na start (etykieta pozycji menu). */
+  initialPanel: string;
+  /** Użytkownik widział już samouczek Matki Ziemi (user_metadata.samouczek). */
+  tourSeen: boolean;
 };
 
-type Point = { lat: number; lon: number };
+// Pobiera obrys z /apidzialki; zwraca surowy JSON albo rzuca Error z komunikatem.
+async function fetchGeometry(id: string): Promise<string> {
+  const res = await fetch(`/apidzialki?id=${encodeURIComponent(id)}`);
+  const text = await res.text();
+  if (!res.ok) {
+    let message = "Nie udało się pobrać działki.";
+    try {
+      message = JSON.parse(text).error ?? message;
+    } catch {}
+    throw new Error(message);
+  }
+  return text;
+}
 
-const sum = (xs: (number | null)[]) =>
-  xs.reduce<number>((a, x) => a + (x ?? 0), 0);
-const fmt = (n: number | null | undefined, unit: string, digits = 0) =>
-  n == null
-    ? "–"
-    : `${n.toFixed(digits)}${unit.startsWith("°") ? "" : " "}${unit}`;
-
-const dayLabel = (iso: string, i: number) =>
-  i === 0
-    ? "Dziś"
-    : new Date(iso).toLocaleDateString("pl-PL", {
-        weekday: "short",
-        day: "numeric",
-      });
-
-export default function WeatherPanel({
-  parcel,
-  parcelId,
-  isFallback,
-  onChangeParcel,
-  onEnterParcel,
+export default function DashboardView({
+  name,
+  email,
+  logoutAction,
+  parcels,
+  initialPanel,
+  tourSeen,
 }: Props) {
-  // Bez żadnej działki rolnik może pokazać pogodę dla miejsca, w którym jest.
-  const [here, setHere] = useState<Point>();
-  const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState("");
-  // Pogoda dla działki, a gdy jej nie ma, dla lokalizacji.
-  const source: ParcelPositions | Point | undefined = parcel ?? here;
-
-  // Wynik zapamiętujemy razem ze źródłem, dla którego go pobrano — stan
-  // „ładowania” wyliczamy, zamiast ustawiać go synchronicznie w efekcie.
-  const [loaded, setLoaded] = useState<{
-    source: ParcelPositions | Point;
-    data?: Meteo;
-    error?: string;
-  }>();
+  const router = useRouter();
+  // Wybrana sekcja („Mapa” albo „Moje działki”) i to, czy jej panel jest rozwinięty.
+  const [section, setSection] = useState(initialPanel);
+  const [open, setOpen] = useState(true);
+  const [parcelId, setParcelId] = useState("");
+  const [parcel, setParcel] = useState<ParcelPositions>();
+  const [busy, setBusy] = useState(false);
+  // Matka Ziemia: przy pierwszym wejściu sama otwiera samouczek, potem jest schowana;
+  // „Pomocnik” w menu ją pokazuje (z pytaniami) i chowa.
+  const [helperOpen, setHelperOpen] = useState(false);
+  // Ile pikseli mapy zasłania od dołu arkusz i jego pasek ze strzałką
+  // (tylko na telefonie; na desktopie 0).
+  const [sheetCover, setSheetCover] = useState(0);
+  const [sheetHeaderH, setSheetHeaderH] = useState(0);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetHeaderRef = useRef<HTMLButtonElement>(null);
+  const sheetContentRef = useRef<HTMLDivElement>(null);
+  const sheetBodyId = useId();
 
   useEffect(() => {
-    if (!source) return;
-    const controller = new AbortController();
-    fetch("/api/layers/meteo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        "lat" in source ? { centroid: source } : getParcelMeta(source),
-      ),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-        setLoaded({ source, data: body as Meteo });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return; // nowe źródło
-        setLoaded({
-          source,
-          error:
-            err instanceof Error ? err.message : "Nie udało się pobrać pogody.",
-        });
-      });
-    return () => controller.abort();
-  }, [source]);
+    const sheet = sheetRef.current;
+    const header = sheetHeaderRef.current;
+    if (!sheet || !header) return;
+    const mobile = window.matchMedia("(width < 48rem)"); // = max-md w Tailwindzie
+    const update = () => {
+      setSheetCover(mobile.matches ? sheet.offsetHeight : 0);
+      setSheetHeaderH(mobile.matches ? header.offsetHeight : 0);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(sheet);
+    observer.observe(header);
+    mobile.addEventListener("change", update);
+    return () => {
+      observer.disconnect();
+      mobile.removeEventListener("change", update);
+    };
+  }, []);
 
-  const locateMe = () => {
-    if (!("geolocation" in navigator)) {
-      setGeoError("Ta przeglądarka nie udostępnia lokalizacji.");
-      return;
-    }
-    setLocating(true);
-    setGeoError("");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setHere({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-      },
-      () => {
-        setLocating(false);
-        setGeoError(
-          "Nie mam dostępu do lokalizacji. Zezwól na nią w przeglądarce albo wpisz numer działki.",
-        );
-      },
-      { timeout: 10000 },
-    );
+  // Docelowa wysokość arkusza w chwili przybliżania do działki (telefon). Mierzona z DOM,
+  // a nie ze stanu: po wyborze działki z listy arkusz właśnie przełącza się na wyższy formularz.
+  const sheetCoverNow = () => {
+    const sheet = sheetRef.current;
+    const header = sheetHeaderRef.current;
+    const content = sheetContentRef.current;
+    if (!sheet || !header || !content) return 0;
+    if (!window.matchMedia("(width < 48rem)").matches) return 0;
+    if (!open) return header.offsetHeight;
+    const area = sheet.parentElement?.clientHeight ?? Infinity;
+    return Math.min(header.offsetHeight + content.scrollHeight, area); // arkusz ma max-h-full
   };
 
-  const current = loaded?.source === source ? loaded : undefined;
-  const loading = !!source && !current;
-  const daily = current?.data?.daily;
+  // Kliknięcie aktywnej sekcji zwija/rozwija jej panel, innej — przełącza i rozwija.
+  const selectSection = (label: string) => {
+    if (label === section) setOpen((o) => !o);
+    else {
+      setSection(label);
+      setOpen(true);
+    }
+  };
 
-  // Open-Meteo zwraca 14 dni wstecz (past_days) + 7 dni prognozy.
-  const todayIdx = daily ? Math.max(daily.time.length - 7, 0) : 0;
-  const past = daily
-    ? {
-        rain: sum(daily.precipitation_sum.slice(0, todayIdx)),
-        et0: sum(daily.et0_fao_evapotranspiration.slice(0, todayIdx)),
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Coś poszło nie tak.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = (id: string) =>
+    run(async () => {
+      const json = await fetchGeometry(id);
+      setParcel(parseParcel(json));
+      const supabase = createClient();
+      // dzialki to wspólny słownik — jeśli ktoś już ją dodał, zostawiamy istniejący wiersz
+      const { error: dictError } = await supabase
+        .from("dzialki")
+        .upsert(
+          { id, geometria: JSON.parse(json) },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+      if (dictError) throw new Error(dictError.message);
+      const { error } = await supabase
+        .from("dzialki_uzytkownika")
+        .insert({ dzialka_id: id });
+      if (error?.code === "23505") {
+        toast("Ta działka jest już w Twoich działkach");
+        return;
       }
-    : undefined;
-  const balance = past ? past.rain - past.et0 : undefined;
+      if (error) throw new Error(error.message);
+      toast.success("Działka zapisana");
+      router.refresh(); // odświeża listę „Moich działek” z serwera
+    });
+
+  // Działa jak wyszukiwanie, ale obrys bierze z bazy zamiast z ULDK.
+  const openSaved = (p: SavedParcel) => {
+    setParcelId(p.dzialka_id);
+    setSection(SEARCH);
+    setOpen(true);
+    try {
+      setParcel(parseParcel(JSON.stringify(p.dzialki?.geometria)));
+    } catch {
+      toast.error("Nie udało się odczytać obrysu tej działki.");
+    }
+  };
+
+  const remove = async (p: SavedParcel) => {
+    // raporty mają on delete cascade, więc znikają razem z działką
+    if (
+      !confirm(
+        `Usunąć działkę ${p.nazwa ?? p.dzialka_id} z Twoich działek? Jej raporty też zostaną usunięte.`,
+      )
+    )
+      return;
+    const { error } = await createClient()
+      .from("dzialki_uzytkownika")
+      .delete()
+      .eq("id", p.id);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Działka usunięta");
+    router.refresh();
+  };
+
+  // Po samouczku zapisujemy znacznik w koncie, żeby nie pokazywać go drugi raz
+  // (także na innym urządzeniu). refreshSession: serwer czyta znacznik z tokenu,
+  // więc odświeżamy token od razu. Błąd nie przeszkadza w pracy, więc tylko go logujemy.
+  const markTourSeen = async () => {
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({
+      data: { samouczek: true },
+    });
+    if (error) {
+      console.warn("Nie zapisano samouczka w koncie:", error.message);
+      return;
+    }
+    await supabase.auth.refreshSession();
+  };
+
+  // Pogoda bez wybranej działki: pokazujemy ostatnią zapisaną (lista jest od najnowszej).
+  const lastSaved = useMemo(() => {
+    const p = parcels[0];
+    if (!p?.dzialki?.geometria) return undefined;
+    try {
+      return {
+        id: p.dzialka_id,
+        positions: parseParcel(JSON.stringify(p.dzialki.geometria)),
+      };
+    } catch {
+      return undefined;
+    }
+  }, [parcels]);
+  const weatherParcel = parcel ?? lastSaved?.positions;
+  const weatherParcelId = parcel ? parcelId : lastSaved?.id;
+
+  const account = { name, email, logoutAction };
+  const [title, subtitle] = HEADINGS[section] ?? DEFAULT_HEADING;
 
   return (
-    <aside className="flex h-full shrink-0 flex-col border-line bg-white md:w-[360px] md:border-r">
-      {/* na telefonie tytuł jest w górnym pasku (AppBar) */}
-      <header className="border-b border-line px-6 pt-5 pb-4 max-md:hidden">
-        <h1 className="text-[22px] font-semibold tracking-tight">Pogoda</h1>
-        <p className="mt-0.5 truncate text-sm text-muted">
-          {parcelId
-            ? `Działka ${parcelId}`
-            : here
-              ? "Twoja lokalizacja"
-              : "Warunki dla Twojego pola"}
-        </p>
-      </header>
-
-      <div className="flex-1 overflow-y-auto p-5">
-        {isFallback && parcel && (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl bg-leaf-soft px-4 py-3 text-[13px]">
-            <span className="min-w-0 flex-1">
-              <b className="block text-[13.5px]">Ostatnia zapisana działka</b>
-              Nie wybrano działki, więc pokazuję tę.
-            </span>
-            {onChangeParcel && (
-              <button
-                type="button"
-                onClick={onChangeParcel}
-                className="shrink-0 font-bold text-leaf-2 hover:underline"
-              >
-                Zmień
-              </button>
-            )}
-          </div>
-        )}
-        {!source ? (
+    <div className="flex h-full flex-col overflow-hidden bg-white md:flex-row">
+      <AppBar title={title} subtitle={subtitle} {...account} />
+      <Rail
+        {...account}
+        current={open ? section : undefined}
+        onToggle={selectSection}
+        helperOpen={helperOpen}
+        onHelperToggle={() => setHelperOpen((o) => !o)}
+      />
+      {/* Obszar między paskami. Matka Ziemia stoi w jego prawym dolnym rogu:
+          na telefonie nad paskiem zakładek, na desktopie w rogu mapy. */}
+      <div className="relative flex min-h-0 flex-1">
+        {/* Nic tu się nie przewija. Telefon: mapa na cały obszar, a na niej od dołu
+            arkusz sekcji, który zwija się strzałką bez zmiany rozmiaru mapy.
+            Desktop: panel boczny (zwijany do zera) i mapa obok. */}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           <div
-            data-guide="pusta"
-            className="flex flex-col items-center gap-3 rounded-2xl bg-tile px-5 py-6 text-center"
+            ref={sheetRef}
+            className={`overflow-hidden bg-white max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:flex max-md:max-h-full max-md:flex-col max-md:rounded-t-[24px] max-md:shadow-[0_-10px_30px_-20px_rgb(0_0_0/0.35)] md:shrink-0 md:transition-[width] md:duration-300 ${
+              open ? "md:w-[360px]" : "md:w-0"
+            }`}
           >
-            <span className="grid size-14 place-items-center rounded-full bg-leaf-soft text-leaf-2">
-              <svg
-                width="28"
-                height="28"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M7 15a4 4 0 1 1 .9-7.9A5.5 5.5 0 0 1 18.5 9 3.5 3.5 0 0 1 18 16H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2" />
-              </svg>
-            </span>
-            <p className="text-base font-semibold">
-              Pokażę pogodę dla Twojego pola
-            </p>
-            <p className="text-sm text-muted">
-              Nie masz jeszcze zapisanych działek. Wpisz numer działki albo
-              sprawdź pogodę tam, gdzie jesteś.
-            </p>
             <button
+              ref={sheetHeaderRef}
               type="button"
-              onClick={locateMe}
-              disabled={locating}
-              className="btn w-full"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls={sheetBodyId}
+              className="flex w-full shrink-0 flex-col items-center px-[18px] pt-2.5 pb-3 md:hidden"
             >
-              {locating
-                ? "Szukam Twojej lokalizacji..."
-                : "Użyj mojej lokalizacji"}
+              <span
+                aria-hidden="true"
+                className="h-[5px] w-10 rounded-full bg-[#d9ddd8]"
+              />
+              <span className="mt-2 flex w-full items-center justify-between gap-3">
+                <span className="text-[15px] font-bold tracking-tight">
+                  {title}
+                </span>
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rail text-soil">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className={`transition-transform duration-300 ${open ? "" : "rotate-180"}`}
+                  >
+                    {/* strzałka w dół = zwiń; po zwinięciu obrócona w górę = rozwiń */}
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </span>
+              <span className="sr-only">
+                {open ? "Zwiń panel" : "Rozwiń panel"}
+              </span>
             </button>
-            {onEnterParcel && (
-              <button
-                type="button"
-                onClick={onEnterParcel}
-                className="btn-ghost w-full"
+            {/* zwijanie wysokości przez grid-template-rows 1fr → 0fr (płynnie, bez mierzenia) */}
+            <div
+              id={sheetBodyId}
+              inert={!open}
+              className={`grid min-h-0 transition-[grid-template-rows] duration-300 md:h-full md:grid-rows-[1fr] ${
+                open ? "max-md:grid-rows-[1fr]" : "max-md:grid-rows-[0fr]"
+              }`}
+            >
+              <div
+                ref={sheetContentRef}
+                className="min-h-0 overflow-hidden md:h-full"
               >
-                Wpisz numer działki
-              </button>
-            )}
-            {geoError && (
-              <p role="alert" className="text-sm text-red-600">
-                {geoError}
-              </p>
-            )}
-          </div>
-        ) : loading ? (
-          <p className="rounded-2xl bg-tile p-5 text-sm text-muted">
-            Pobieram dane pogodowe...
-          </p>
-        ) : current?.error ? (
-          <p
-            role="alert"
-            className="rounded-2xl bg-tile p-5 text-sm text-red-600"
-          >
-            {current.error}
-          </p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <section data-guide="teraz" className="rounded-2xl bg-tile p-5">
-              <h2 className="text-sm font-semibold">Teraz</h2>
-              <p className="mt-2 text-4xl font-semibold tracking-tight">
-                {fmt(current?.data?.current?.temperature_2m, "°C", 1)}
-              </p>
-              <div className="mt-3 flex gap-4 text-sm text-muted">
-                <span>
-                  Wilgotność{" "}
-                  {fmt(current?.data?.current?.relative_humidity_2m, "%")}
-                </span>
-                <span>
-                  Opad {fmt(current?.data?.current?.precipitation, "mm", 1)}
-                </span>
+                {/* panele zostają zamontowane, żeby nie gubić wpisanych danych */}
+                <div
+                  className={
+                    section === SAVED || section === WEATHER
+                      ? "hidden"
+                      : "md:h-full"
+                  }
+                >
+                  <ParcelAnalysisPanel
+                    parcelId={parcelId}
+                    onParcelIdChange={setParcelId}
+                    busy={busy}
+                    onSave={save}
+                    onParcel={setParcel}
+                  />
+                </div>
+                <div className={section === SAVED ? "md:h-full" : "hidden"}>
+                  <SavedParcelsPanel
+                    parcels={parcels}
+                    onSelect={openSaved}
+                    onDelete={remove}
+                  />
+                </div>
+                {/* Pogoda montowana tylko, gdy jest otwarta: nie pobiera danych w tle */}
+                {section === WEATHER && (
+                  <div className="md:h-full">
+                    <WeatherPanel
+                      parcel={weatherParcel}
+                      parcelId={weatherParcelId}
+                      isFallback={!parcel && !!lastSaved}
+                      onChangeParcel={() => setSection(SAVED)}
+                      onEnterParcel={() => setSection(SEARCH)}
+                    />
+                  </div>
+                )}
               </div>
-            </section>
-
-            {past && balance !== undefined && (
-              <section data-guide="bilans" className="rounded-2xl bg-tile p-5">
-                <h2 className="text-sm font-semibold">Bilans wody — 14 dni</h2>
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <dt className="text-xs text-muted">Opad</dt>
-                    <dd className="font-semibold">{fmt(past.rain, "mm")}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">Parowanie</dt>
-                    <dd className="font-semibold">{fmt(past.et0, "mm")}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted">Bilans</dt>
-                    <dd
-                      className={`font-semibold ${
-                        balance < 0 ? "text-red-600" : "text-leaf"
-                      }`}
-                    >
-                      {balance > 0 ? "+" : ""}
-                      {fmt(balance, "mm")}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="mt-3 text-xs leading-relaxed text-muted">
-                  {balance < 0
-                    ? "Gleba traci więcej wody, niż dostaje z opadów."
-                    : "Opady pokrywają zapotrzebowanie roślin na wodę."}
-                </p>
-              </section>
-            )}
-
-            {daily && (
-              <section
-                data-guide="prognoza"
-                className="rounded-2xl bg-tile p-5"
-              >
-                <h2 className="text-sm font-semibold">Prognoza 7 dni</h2>
-                <ul className="mt-3 flex flex-col divide-y divide-line text-sm">
-                  {daily.time.slice(todayIdx).map((day, i) => {
-                    const d = todayIdx + i;
-                    return (
-                      <li
-                        key={day}
-                        className="flex items-center justify-between py-2"
-                      >
-                        <span className="w-16 capitalize">
-                          {dayLabel(day, i)}
-                        </span>
-                        <span className="text-muted">
-                          {fmt(daily.precipitation_sum[d], "mm", 1)}
-                        </span>
-                        <span className="w-24 text-right">
-                          <span className="font-semibold">
-                            {fmt(daily.temperature_2m_max[d], "°")}
-                          </span>{" "}
-                          <span className="text-muted">
-                            {fmt(daily.temperature_2m_min[d], "°")}
-                          </span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
+            </div>
           </div>
-        )}
+          {/* isolate: warstwy Leafleta (z-index do 1000) nie wychodzą ponad arkusz i menu;
+              dolne kontrolki (atrybucja) stoją nad arkuszem — z „!”, bo leaflet.css jest poza warstwami Tailwinda */}
+          <main
+            data-guide="mapa"
+            style={
+              { "--sheet-cover": `${sheetCover}px` } as React.CSSProperties
+            }
+            className="relative isolate min-h-0 flex-1 overflow-hidden bg-night [&_.leaflet-container]:h-full! max-md:[&_.leaflet-bottom]:bottom-(--sheet-cover)!"
+          >
+            <PolandMap parcel={parcel} fitPaddingBottom={sheetCoverNow} />
+          </main>
+        </div>
+        {/* Przy zwiniętym arkuszu (telefon) Matka Ziemia stoi nad jego paskiem,
+            żeby nie zasłaniać strzałki rozwijania. */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 transition-[bottom] duration-300"
+          style={{ bottom: open ? 0 : sheetHeaderH }}
+        >
+          <MascotGuide
+            open={helperOpen}
+            onOpenChange={setHelperOpen}
+            tourSeen={tourSeen}
+            onTourDone={markTourSeen}
+            context={
+              section === SAVED
+                ? "moje"
+                : section === WEATHER
+                  ? weatherParcel
+                    ? "pogoda"
+                    : "pogoda-pusta"
+                  : parcel
+                    ? "dzialka"
+                    : "mapa"
+            }
+          />
+        </div>
       </div>
-
-      <footer className="border-t border-line px-6 py-3 text-xs text-muted">
-        Dane: Open-Meteo
-      </footer>
-    </aside>
+    </div>
   );
 }
