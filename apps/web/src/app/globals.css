@@ -145,26 +145,18 @@ body .leaflet-bar a:hover {
     opacity 0.3s,
     filter 0.3s;
 }
-html[data-guide-focus] [data-guide]:not([data-guide-on]) {
+/* :has — nie przygaszamy elementu, w którym siedzi ten omawiany
+   (np. „Zapisz działkę” w wierszu z numerem działki), bo zgasłby razem z nim. */
+html[data-guide-focus]
+  [data-guide]:not([data-guide-on]):not(:has([data-guide-on])) {
   opacity: 0.3;
 }
 html[data-guide-focus] main[data-guide]:not([data-guide-on]) {
   opacity: 1;
   filter: brightness(0.55) saturate(0.7);
 }
-/* …i dostaje zieloną poświatę, żeby było widać nawet biały przycisk. */
-html[data-guide-focus] [data-guide][data-guide-on] {
-  position: relative;
-  z-index: 1;
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 3px var(--color-leaf),
-    0 0 22px 6px rgb(31 157 80 / 0.45);
-}
-html[data-guide-focus] main[data-guide][data-guide-on] {
-  border-radius: 0;
-  box-shadow: inset 0 0 0 4px var(--color-leaf);
-}
+/* Ikony (zakładki menu, przycisk „Zapisz działkę”) dodatkowo świecą się na zielono:
+   klasy data-guide-on:* w Rail i ParcelPanel. */
 
 /* Karaoke w dymku Matki Ziemi: cały tekst widać od razu,
    a słowo, które właśnie mówi, świeci się na zielono. */

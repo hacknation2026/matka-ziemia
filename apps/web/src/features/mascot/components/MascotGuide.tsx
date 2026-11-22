@@ -85,20 +85,19 @@ export default function MascotGuide({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Inny ekran = inne pytania; zaczynamy od powitania.
-  useEffect(() => {
-    setQuestionId(null);
-    setCustom(null);
-  }, [context]);
-
-  // Otwarcie z menu: pokazujemy pytania od początku, w pełnej wielkości.
-  useEffect(() => {
-    if (open) setSmall(false);
-    else {
+  // Inny ekran = inne pytania, zaczynamy od powitania. Zamknięcie też wraca do powitania,
+  // a otwarcie z menu pokazuje Matkę Ziemię w pełnej wielkości.
+  // Stan poprawiamy w trakcie renderu po zmianie propsów (zalecany przez Reacta wzorzec
+  // zamiast setState w efekcie, który dawał dodatkowy render ze starym stanem).
+  const [prev, setPrev] = useState({ context, open });
+  if (prev.context !== context || prev.open !== open) {
+    setPrev({ context, open });
+    if (prev.context !== context || !open) {
       setQuestionId(null);
       setCustom(null);
     }
-  }, [open]);
+    if (open && !prev.open) setSmall(false);
+  }
 
   const stop = useCallback(() => {
     cancelAnimationFrame(raf.current);

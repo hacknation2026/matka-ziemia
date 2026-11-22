@@ -7,5 +7,4 @@ export { displayName } from "./lib/account";
 export { default as SettingsPanel } from "./components/SettingsPanel";
 export { default as WeatherPanel } from "./components/WeatherPanel";
 export { default as SavedParcelsPanel } from "./components/SavedParcelsPanel";
-export { default as WeatherPanel } from "./components/WeatherPanel";
 export type { SavedParcel } from "./components/SavedParcelsPanel";

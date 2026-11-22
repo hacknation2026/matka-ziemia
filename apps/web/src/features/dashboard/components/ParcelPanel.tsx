@@ -71,7 +71,7 @@ export default function ParcelPanel({
                     const input = e.currentTarget.form?.parcelId;
                     if (input?.reportValidity()) onSave(input.value.trim());
                   }}
-                  className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-[14px] border border-field bg-white text-soil transition hover:border-leaf hover:text-leaf disabled:opacity-50"
+                  className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-[14px] border border-field bg-white text-soil transition hover:border-leaf hover:text-leaf disabled:opacity-50 data-guide-on:border-leaf data-guide-on:bg-leaf data-guide-on:text-white"
                 >
                   <svg
                     width="20"
