@@ -3,14 +3,26 @@
 // wyróżniony, a reszta ekranu lekko przygasa).
 
 export type GuideContext =
-  "mapa" | "dzialka" | "moje" | "pogoda" | "pogoda-pusta";
+  | "mapa"
+  | "dzialka"
+  | "moje"
+  | "pogoda"
+  | "pogoda-pusta"
+  | "raporty"
+  | "raporty-puste";
 
-export type TourStep = { target?: string; text: string; next?: string };
+export type TourStep = {
+  target?: string;
+  text: string;
+  /** Tekst na telefonie, gdy element stoi gdzie indziej. */
+  mobile?: string;
+  next?: string;
+};
 
 export const TOUR: TourStep[] = [
   {
     target: "mapa",
-    text: "Witaj w Kropli! Jestem Matka Ziemia. Pokażę Ci w minutę, jak sprawdzić pole. Mapę tylko oglądasz, nic na niej nie musisz klikać.",
+    text: "Witaj w Kropli! Jestem Matka Ziemia. Pokażę Ci w minutę, jak sprawdzić pole.",
   },
   {
     target: "parcelId",
@@ -35,6 +47,16 @@ export const TOUR: TourStep[] = [
   {
     target: "Moje działki",
     text: "Tutaj znajdziesz wszystkie zapisane działki.",
+  },
+  {
+    target: "Pogoda",
+    text: "Tutaj sprawdzisz pogodę na swoim polu: deszcz, bilans wody i prognozę na 7 dni.",
+  },
+  {
+    target: "konto",
+    text: "W lewym dolnym rogu jest Twoje konto. Kliknij je, żeby zmienić swoje dane.",
+    mobile:
+      "W rogu ekranu jest Twoje konto. Kliknij je, żeby zmienić swoje dane.",
   },
   {
     target: "Pomocnik",
@@ -82,6 +104,13 @@ const WEATHER_SOURCE: Question = {
   a: "Z serwisu Open-Meteo, dla środka Twojej działki. Prognoza jest na 7 dni, a bilans liczę z ostatnich 14 dni.",
   target: "teraz",
   keys: /skąd|dane|źród|open/,
+};
+
+const REPORT_WHO: Question = {
+  id: "komu",
+  q: "Komu pokazać raport?",
+  a: "Raport możesz pokazać doradcy z ośrodka doradztwa rolniczego, ubezpieczycielowi albo komisji szacującej straty po suszy.",
+  keys: /komu|pokaz|ubezpiecz|komisj|doradc|odr/,
 };
 
 export const HELP: Record<
@@ -221,6 +250,55 @@ export const HELP: Record<
         a: "Nie. Twoje działki widzisz tylko Ty, po zalogowaniu na swoje konto.",
         keys: /widzi|ktoś|prywat|bezpiecz/,
       },
+    ],
+  },
+  raporty: {
+    intro: "Pomogę Ci z raportami. Wybierz pytanie albo napisz własne.",
+    questions: [
+      {
+        id: "otworz",
+        q: "Jak otworzyć raport?",
+        a: "Kliknij raport na liście. Pokaże się w miejscu mapy.",
+        keys: /otw|zobacz|pokaż|czyt/,
+      },
+      {
+        id: "pdf",
+        q: "Jak zapisać raport jako PDF?",
+        a: "Otwórz raport i naciśnij Drukuj / zapisz PDF u góry. W oknie drukowania wybierz Zapisz jako PDF.",
+        keys: /pdf|druk|pobra|zapis/,
+      },
+      {
+        id: "werdykt",
+        q: "Co znaczy werdykt?",
+        a: "Kolorowa kropka i werdykt mówią, czy działce brakuje wody. Niżej w raporcie są przyczyny i rekomendacje.",
+        keys: /werdykt|kropk|kolor|ocen|susz/,
+      },
+      REPORT_WHO,
+      {
+        id: "usun",
+        q: "Jak usunąć raport?",
+        a: "Kliknij ikonę kosza obok raportu na liście.",
+        keys: /usu|skasow|kosz/,
+      },
+    ],
+  },
+  "raporty-puste": {
+    intro: "Nie masz jeszcze raportów. Zapytaj, a podpowiem, jak go zrobić.",
+    questions: [
+      {
+        id: "dodaj",
+        q: "Jak dodać raport?",
+        a: "Otwórz Mapę, przeanalizuj działkę i kliknij Dodaj raport.",
+        target: "Mapa",
+        keys: /doda|zrob|zrób|now|utworz|utwórz/,
+      },
+      {
+        id: "co",
+        q: "Co będzie w raporcie?",
+        a: "Werdykt o wodzie na działce, przyczyny, odległość od wody, rekomendacje i źródła danych.",
+        keys: /co jest|co będzie|zawier|w raporcie|treś/,
+      },
+      REPORT_WHO,
     ],
   },
 };

@@ -6,6 +6,11 @@ import { HELP, TOUR, UNKNOWN, type GuideContext } from "./guideContent";
 
 // Samouczek widzi się raz na konto: znacznik w koncie zapisuje rodzic przez `onTourDone`.
 
+/** Na telefonie konto jest w górnym pasku, a nie w lewym dolnym rogu. */
+const isPhone = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(max-width: 767px)").matches;
+
 type Word = { text: string; start: number; t0: number; dur: number };
 
 // Rozkłada zdanie na słowa z czasem wyświetlenia (napisy jak w karaoke).
@@ -13,7 +18,7 @@ function toWords(text: string): Word[] {
   let T = 0;
   return [...text.matchAll(/\S+/g)].map((m) => {
     const L = m[0].replace(/[^\p{L}]/gu, "").length;
-    const w = { text: m[0], start: m.index ?? 0, t0: T, dur: 0.13 + 0.062 * L };
+    const w = { text: m[0], start: m.index ?? 0, t0: T, dur: 0.11 + 0.052 * L };
     T += w.dur;
     if (/,$/.test(w.text)) T += 0.28;
     if (/[.!?]$/.test(w.text)) T += 0.5;
@@ -60,16 +65,20 @@ export default function MascotGuide({
   const help = HELP[context];
   const question = help.questions.find((q) => q.id === questionId);
   const tourStep = TOUR[step];
-  const text = touring ? tourStep.text : (custom ?? question?.a ?? help.intro);
+  const text = touring
+    ? tourStep.mobile && isPhone()
+      ? tourStep.mobile
+      : tourStep.text
+    : (custom ?? question?.a ?? help.intro);
   const target = touring ? tourStep.target : question?.target;
 
   const words = useMemo(() => toWords(text), [text]);
   const [active, setActive] = useState(-1);
   const [talking, setTalking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
   // aktualne ustawienie głosu (bez restartu efektu)
-  const voiceRef = useRef(false);
+  const voiceRef = useRef(true);
   const raf = useRef(0);
 
   // Pierwsze wejście: samouczek.
@@ -141,7 +150,7 @@ export default function MascotGuide({
       u.lang = "pl-PL";
       const v = polishVoice();
       if (v) u.voice = v;
-      u.rate = 1.05;
+      u.rate = 1.2;
       u.pitch = 1.4;
       let mouthTimer = 0;
       u.onstart = () => {

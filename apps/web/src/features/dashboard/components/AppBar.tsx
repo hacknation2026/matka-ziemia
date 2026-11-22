@@ -18,7 +18,9 @@ export default function AppBar({ title, subtitle, ...account }: Props) {
         </h1>
         <p className="truncate text-[12.5px] text-muted">{subtitle}</p>
       </div>
-      <AccountMenu placement="below" {...account} />
+      <div data-guide="konto">
+        <AccountMenu placement="below" {...account} />
+      </div>
     </header>
   );
 }

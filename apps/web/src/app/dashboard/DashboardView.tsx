@@ -495,13 +495,17 @@ export default function DashboardView({
             context={
               section === SAVED
                 ? "moje"
-                : section === WEATHER
-                  ? weatherParcel
-                    ? "pogoda"
-                    : "pogoda-pusta"
-                  : parcel
-                    ? "dzialka"
-                    : "mapa"
+                : section === REPORTS
+                  ? reports.length
+                    ? "raporty"
+                    : "raporty-puste"
+                  : section === WEATHER
+                    ? weatherParcel
+                      ? "pogoda"
+                      : "pogoda-pusta"
+                    : parcel
+                      ? "dzialka"
+                      : "mapa"
             }
           />
         </div>
