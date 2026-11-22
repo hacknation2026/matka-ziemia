@@ -18,7 +18,8 @@ type Props = Omit<
   React.ComponentProps<typeof ParcelPanel>,
   "onSubmit" | "submitting" | "error" | "children"
 > & {
-  onParcel: (positions: ParcelPositions) => void;
+  /** Obrys i numer działki, dla której go pobrano. */
+  onParcel: (positions: ParcelPositions, id: string) => void;
   /** Działka pokazana na mapie – pod formularzem liczymy dla niej odległość od wody. */
   parcel?: ParcelPositions;
 };
@@ -55,7 +56,7 @@ export default function ParcelAnalysisPanel({
         result.params.id,
         controller.signal,
       );
-      if (!controller.signal.aborted) onParcel(positions);
+      if (!controller.signal.aborted) onParcel(positions, result.params.id);
     } catch (err) {
       if (!controller.signal.aborted) setError(parcelErrorMessage(err));
     } finally {

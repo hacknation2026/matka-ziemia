@@ -68,6 +68,12 @@ export default function DashboardView({
   const [open, setOpen] = useState(true);
   const [parcelId, setParcelId] = useState("");
   const [parcel, setParcel] = useState<ParcelPositions>();
+  // Numer działki narysowanej na mapie (pole parcelId może już zawierać inny, wpisany numer).
+  const [shownId, setShownId] = useState("");
+  const showParcel = (positions: ParcelPositions, id: string) => {
+    setParcel(positions);
+    setShownId(id);
+  };
   const [busy, setBusy] = useState(false);
   // Matka Ziemia: przy pierwszym wejściu sama otwiera samouczek, potem jest schowana;
   // „Pomocnik” w menu ją pokazuje (z pytaniami) i chowa.
@@ -136,7 +142,7 @@ export default function DashboardView({
   const save = (id: string) =>
     run(async () => {
       const json = await fetchGeometry(id);
-      setParcel(parseParcel(json));
+      showParcel(parseParcel(json), id);
       const supabase = createClient();
       // dzialki to wspólny słownik — jeśli ktoś już ją dodał, zostawiamy istniejący wiersz
       const { error: dictError } = await supabase
@@ -164,7 +170,10 @@ export default function DashboardView({
     setSection(SEARCH);
     setOpen(true);
     try {
-      setParcel(parseParcel(JSON.stringify(p.dzialki?.geometria)));
+      showParcel(
+        parseParcel(JSON.stringify(p.dzialki?.geometria)),
+        p.dzialka_id,
+      );
     } catch {
       toast.error("Nie udało się odczytać obrysu tej działki.");
     }
@@ -219,7 +228,7 @@ export default function DashboardView({
     }
   }, [parcels]);
   const weatherParcel = parcel ?? lastSaved?.positions;
-  const weatherParcelId = parcel ? parcelId : lastSaved?.id;
+  const weatherParcelId = parcel ? shownId : lastSaved?.id;
 
   const account = { name, email, logoutAction };
   const [title, subtitle] = HEADINGS[section] ?? DEFAULT_HEADING;
@@ -310,7 +319,7 @@ export default function DashboardView({
                     onParcelIdChange={setParcelId}
                     busy={busy}
                     onSave={save}
-                    onParcel={setParcel}
+                    onParcel={showParcel}
                     parcel={parcel}
                   />
                 </div>
