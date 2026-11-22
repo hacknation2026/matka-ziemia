@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { nearestWaters, type ParcelRings } from "@/features/parcel/water";
 import { fetchWaterFeatures } from "@/features/parcel/water-tiles";
+import { terrainForParcel } from "@/features/parcel/terrain-nmt";
 import { parseLayerQuery, parseRings } from "./parse";
 
 // Wody w okolicy działki (kafle OSM z OpenFreeMap) i odległość od krawędzi obrysu
@@ -47,7 +48,7 @@ export async function POST(
     }
     const { lat, lon, bbox } = query;
 
-    if (layer === "water") {
+    if (layer === "water" || layer === "terrain") {
       const rings = parseRings((body as { rings?: unknown }).rings);
       if (!rings) {
         return NextResponse.json(
@@ -55,7 +56,21 @@ export async function POST(
           { status: 400 },
         );
       }
-      return waterLayer(rings, bbox);
+      if (layer === "water") return waterLayer(rings, bbox);
+      // krok 11a: NMT GUGiK – nachylenie, zagłębienia, odpływ, zasięg piętrzenia na rowie
+      try {
+        return NextResponse.json(await terrainForParcel(rings, bbox));
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error
+                ? err.message
+                : "Nie udało się pobrać ukształtowania terenu.",
+          },
+          { status: 502 },
+        );
+      }
     }
 
     let res: Response;
@@ -88,13 +103,6 @@ export async function POST(
         res = await fetch(
           `https://rest.isric.org/soilgrids/v2.0/properties/query?lon=${lon}&lat=${lat}&property=clay&property=sand&property=silt&property=phh2o&property=soc&depth=0-5cm&depth=5-15cm&value=mean`,
           { signal: AbortSignal.timeout(8000) },
-        );
-        break;
-
-      case "terrain":
-        res = await fetch(
-          `https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`,
-          { signal: AbortSignal.timeout(6000) },
         );
         break;
 
