@@ -9,6 +9,7 @@ import { MascotGuide } from "@/features/mascot";
 import {
   AppBar,
   ConfirmDialog,
+  ParcelSelector,
   Rail,
   ReportsPanel,
   ReportView,
@@ -247,6 +248,21 @@ export default function DashboardView({
     }
   };
 
+  // Zmiana nazwy zapisanej działki (null = wraca numer ULDK).
+  const renameParcel = async (p: SavedParcel, nazwa: string | null) => {
+    const { error } = await createClient()
+      .from("dzialki_uzytkownika")
+      .update({ nazwa })
+      .eq("id", p.id);
+    if (error) {
+      toast.error("Nie udało się zmienić nazwy.");
+      return false;
+    }
+    toast.success("Nazwa zapisana");
+    router.refresh();
+    return true;
+  };
+
   // Usuwanie działki albo raportu — po potwierdzeniu w ConfirmDialog.
   const [toDelete, setToDelete] = useState<
     { parcel: SavedParcel } | { report: Report }
@@ -301,6 +317,9 @@ export default function DashboardView({
   }, [parcels]);
   const weatherParcel = parcel ?? lastSaved?.positions;
   const weatherParcelId = parcel ? shownId : lastSaved?.id;
+  const weatherParcelName = parcels.find(
+    (p) => p.dzialka_id === weatherParcelId,
+  )?.nazwa;
 
   const account = { name, email, logoutAction };
   const [title, subtitle] = HEADINGS[section] ?? DEFAULT_HEADING;
@@ -393,6 +412,7 @@ export default function DashboardView({
                   <SavedParcelsPanel
                     parcels={parcels}
                     onSelect={openSaved}
+                    onRename={renameParcel}
                     onDelete={(parcel) => setToDelete({ parcel })}
                   />
                 </div>
@@ -415,6 +435,7 @@ export default function DashboardView({
                     <WeatherPanel
                       parcel={weatherParcel}
                       parcelId={weatherParcelId}
+                      parcelName={weatherParcelName}
                       isFallback={!parcel && !!lastSaved}
                       onChangeParcel={() => setSection(SAVED)}
                       onEnterParcel={() => setSection(SEARCH)}
@@ -444,6 +465,18 @@ export default function DashboardView({
               </div>
             )}
           </main>
+        </div>
+        {/* Wybór działki w prawym górnym rogu; na desktopie nad mapą, na telefonie pod górnym paskiem */}
+        <div
+          className={`pointer-events-none absolute inset-y-0 right-0 left-0 transition-[left] duration-300 ${
+            open ? "md:left-[360px]" : "md:left-0"
+          }`}
+        >
+          <ParcelSelector
+            parcels={parcels}
+            currentId={shownId}
+            onSelect={openSaved}
+          />
         </div>
         {/* Przy zwiniętym arkuszu (telefon) Matka Ziemia stoi nad jego paskiem,
             żeby nie zasłaniać strzałki rozwijania. */}
