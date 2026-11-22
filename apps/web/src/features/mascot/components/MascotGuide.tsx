@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MotherEarth from "./MotherEarth";
+import { HELP, TOUR, UNKNOWN, type GuideContext } from "./guideContent";
 
-const HELLO =
-  "Witaj! Jestem Matka Ziemia. Wpisz numer działki ewidencyjnej, wybierz uprawę i datę, a ja sprawdzę, czy Twojej ziemi brakuje wody.";
+// Samouczek widzi się raz na konto: znacznik w koncie zapisuje rodzic przez `onTourDone`.
 
 type Word = { text: string; start: number; t0: number; dur: number };
 
@@ -29,27 +29,76 @@ function polishVoice() {
 }
 
 type Props = {
-  text?: string;
-  /** Sterowane z zewnątrz (np. przyciskiem „Pomocnik” w menu). Zamknięta Matka Ziemia:
-   *  na desktopie zmniejsza się do 1/3 w prawym dolnym rogu, na telefonie znika. */
+  /** Sterowane z zewnątrz (przycisk „Pomocnik” w menu). Zamknięta Matka Ziemia znika. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Co jest teraz na ekranie: od tego zależą sugerowane pytania. */
+  context: GuideContext;
+  /** Konto ma już znacznik obejrzanego samouczka. */
+  tourSeen?: boolean;
+  /** Wywoływane po „Rozumiem” albo „Pomiń samouczek”. */
+  onTourDone?: () => void;
 };
 
-// Matka Ziemia w rogu mapy: dymek z napisami i opcjonalnym głosem.
+// Matka Ziemia: przy pierwszym wejściu prowadzi samouczek krok po kroku,
+// potem się chowa i wraca z „Pomocnika” z sugerowanymi pytaniami.
 export default function MascotGuide({
-  text = HELLO,
   open,
   onOpenChange,
+  context,
+  tourSeen = false,
+  onTourDone,
 }: Props) {
+  const [touring, setTouring] = useState(false);
+  const [step, setStep] = useState(0);
+  const [questionId, setQuestionId] = useState<string | null>(null);
+  const [custom, setCustom] = useState<string | null>(null);
+  const [asked, setAsked] = useState<string[]>([]);
+  const [small, setSmall] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const help = HELP[context];
+  const question = help.questions.find((q) => q.id === questionId);
+  const tourStep = TOUR[step];
+  const text = touring ? tourStep.text : (custom ?? question?.a ?? help.intro);
+  const target = touring ? tourStep.target : question?.target;
+
   const words = useMemo(() => toWords(text), [text]);
   const [active, setActive] = useState(-1);
   const [talking, setTalking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
-  // aktualne ustawienie głosu dla powitania po ponownym otwarciu (bez restartu efektu)
+  // aktualne ustawienie głosu (bez restartu efektu)
   const voiceRef = useRef(false);
   const raf = useRef(0);
+
+  // Pierwsze wejście: samouczek.
+  useEffect(() => {
+    if (tourSeen) return;
+    const t = setTimeout(() => {
+      setTouring(true);
+      setStep(0);
+      onOpenChange(true);
+    }, 600);
+    return () => clearTimeout(t);
+    // tylko raz, po wejściu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Inny ekran = inne pytania; zaczynamy od powitania.
+  useEffect(() => {
+    setQuestionId(null);
+    setCustom(null);
+  }, [context]);
+
+  // Otwarcie z menu: pokazujemy pytania od początku, w pełnej wielkości.
+  useEffect(() => {
+    if (open) setSmall(false);
+    else {
+      setQuestionId(null);
+      setCustom(null);
+    }
+  }, [open]);
 
   const stop = useCallback(() => {
     cancelAnimationFrame(raf.current);
@@ -65,7 +114,7 @@ export default function MascotGuide({
     const total = list.at(-1) ? list.at(-1)!.t0 + list.at(-1)!.dur : 0;
     const t0 = performance.now();
     setTalking(true);
-    const step = (now: number) => {
+    const tick = (now: number) => {
       const since = (now - t0) / 1000;
       let k = -1;
       list.forEach((w, i) => {
@@ -79,9 +128,9 @@ export default function MascotGuide({
         setSpeaking(false);
         return;
       }
-      raf.current = requestAnimationFrame(step);
+      raf.current = requestAnimationFrame(tick);
     };
-    raf.current = requestAnimationFrame(step);
+    raf.current = requestAnimationFrame(tick);
   }, [words]);
 
   const say = useCallback(
@@ -93,8 +142,8 @@ export default function MascotGuide({
       u.lang = "pl-PL";
       const v = polishVoice();
       if (v) u.voice = v;
-      u.rate = 0.95;
-      u.pitch = 1.1;
+      u.rate = 1.05;
+      u.pitch = 1.4;
       let mouthTimer = 0;
       u.onstart = () => {
         setTalking(true);
@@ -122,15 +171,31 @@ export default function MascotGuide({
     [playSilent, stop, text, words],
   );
 
-  // Po otwarciu (także ponownym) Matka Ziemia się wita; zamknięcie przerywa mowę.
+  // Każdy nowy tekst Matka Ziemia wypowiada; schowanie przerywa mowę.
   useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => say(voiceRef.current), 500);
+    if (!open || small) return;
+    const t = setTimeout(() => say(voiceRef.current), 250);
     return () => {
       clearTimeout(t);
       stop();
     };
-  }, [open, say, stop]);
+  }, [open, small, say, stop]);
+
+  // To, o czym mówi, zostaje wyraźne, a reszta ekranu lekko przygasa (bez ramek).
+  useEffect(() => {
+    if (!open || small || !target) return;
+    const root = document.documentElement;
+    const els = document.querySelectorAll<HTMLElement>(
+      `[data-guide="${CSS.escape(target)}"]`,
+    );
+    if (!els.length) return;
+    root.dataset.guideFocus = "";
+    els.forEach((el) => (el.dataset.guideOn = ""));
+    return () => {
+      delete root.dataset.guideFocus;
+      els.forEach((el) => delete el.dataset.guideOn);
+    };
+  }, [open, small, target]);
 
   const toggleVoice = () => {
     const next = !voiceOn;
@@ -140,43 +205,72 @@ export default function MascotGuide({
     else stop();
   };
 
+  const endTour = () => {
+    onTourDone?.();
+    setTouring(false);
+    setStep(0);
+    onOpenChange(false);
+  };
+
+  const ask = (id: string) => {
+    setCustom(null);
+    setQuestionId(id);
+    setAsked((a) => (a.includes(id) ? a : [...a, id]));
+  };
+
+  const askOwn = (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = draft.toLowerCase().trim();
+    if (!v) return;
+    setDraft("");
+    const hit = help.questions.find((q) => q.keys.test(v));
+    if (hit) ask(hit.id);
+    else {
+      setQuestionId(null);
+      setCustom(UNKNOWN);
+    }
+  };
+
+  const chip =
+    "rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition hover:bg-white disabled:cursor-default disabled:opacity-40";
+
   return (
     <div
-      className={`pointer-events-none absolute right-2 bottom-0 left-2 z-[500] flex items-end justify-end gap-1 transition-[right,bottom,opacity,translate,visibility] duration-300 md:left-auto md:gap-2 ${
-        open
-          ? "md:right-16"
-          : // desktop: zmniejszona w prawym dolnym rogu; telefon: płynnie znika w dół
-            // (invisible po animacji — nie da się jej kliknąć ani złapać fokusem)
-            "max-md:invisible max-md:translate-y-6 max-md:opacity-0 md:right-3 md:bottom-3"
+      className={`pointer-events-none absolute right-2 bottom-0 left-2 z-[500] flex items-end justify-end gap-1 transition-[opacity,translate,visibility] duration-300 md:right-16 md:left-auto md:gap-2 ${
+        open ? "" : "invisible translate-y-6 opacity-0"
       }`}
     >
       <div
-        inert={!open}
+        inert={!open || small}
         role="status"
         aria-live="polite"
-        className={`pointer-events-auto mb-[28%] min-w-0 flex-1 origin-bottom-right md:w-72 md:flex-none rounded-2xl bg-white p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0_/_0.35)] transition duration-200 ${
-          open
+        className={`pointer-events-auto relative mb-[28%] min-w-0 flex-1 origin-bottom-right rounded-[20px] border border-white/70 bg-[rgb(222_244_228/0.66)] p-4 shadow-[0_18px_40px_-22px_rgb(0_0_0/0.55)] backdrop-blur-[16px] backdrop-saturate-150 transition duration-200 md:w-[360px] md:flex-none ${
+          open && !small
             ? "scale-100 opacity-100"
             : "pointer-events-none scale-75 opacity-0"
         }`}
       >
-        <p className="text-xs font-semibold text-leaf">Matka Ziemia</p>
-        <p className="karaoke mt-2 text-[15px] leading-snug font-medium">
-          {words.map((w, k) => (
-            <span
-              key={k}
-              className={k === active ? "on" : k < active ? "said" : ""}
-            >
-              {w.text}{" "}
+        {/* ogonek dymka w stronę Matki Ziemi */}
+        <span
+          aria-hidden="true"
+          className="absolute -right-3 bottom-10 h-5 w-3 bg-[rgb(222_244_228/0.66)] backdrop-blur-[16px] [clip-path:polygon(0_0,100%_50%,0_100%)]"
+        />
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-xs font-semibold text-leaf-2">
+            Matka Ziemia{touring ? "" : " · Pomocnik"}
+          </p>
+          {touring && (
+            <span className="text-[11.5px] font-bold text-muted tabular-nums">
+              {step + 1} z {TOUR.length}
             </span>
-          ))}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+          )}
           <button
             type="button"
             onClick={toggleVoice}
             aria-pressed={voiceOn}
-            className="inline-flex items-center gap-1.5 rounded-full bg-tile px-3 py-1.5 text-xs font-semibold transition hover:bg-line"
+            aria-label={voiceOn ? "Wycisz" : "Włącz głos"}
+            title={voiceOn ? "Wycisz" : "Włącz głos"}
+            className="grid size-7 place-items-center rounded-full bg-white/75 transition hover:bg-white aria-pressed:bg-leaf aria-pressed:text-white"
           >
             <svg
               width="14"
@@ -196,33 +290,133 @@ export default function MascotGuide({
                 <path d="m16 9 5 6m0-6-5 6" />
               )}
             </svg>
-            {voiceOn ? "Wycisz" : "Włącz głos"}
           </button>
           <button
             type="button"
-            onClick={() => say(voiceOn)}
-            className="rounded-full bg-tile px-3 py-1.5 text-xs font-semibold transition hover:bg-line"
+            onClick={touring ? endTour : () => onOpenChange(false)}
+            aria-label={touring ? "Zamknij samouczek" : "Schowaj Matkę Ziemię"}
+            className="-mr-1.5 grid size-7 place-items-center rounded-full text-lg leading-none text-muted transition hover:bg-white/60"
           >
-            Powtórz
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="rounded-full bg-tile px-3 py-1.5 text-xs font-semibold transition hover:bg-line"
-          >
-            Schowaj
+            ×
           </button>
         </div>
+
+        <p className="karaoke mt-2 text-[15px] leading-snug font-medium">
+          {words.map((w, k) => (
+            // spacja poza słowem, żeby zielone podświetlenie obejmowało samo słowo
+            <span key={`${text}-${k}`}>
+              <span className={k === active ? "on" : k < active ? "said" : ""}>
+                {w.text}
+              </span>{" "}
+            </span>
+          ))}
+        </p>
+
+        {touring ? (
+          <div className="mt-3 flex items-center justify-end gap-1.5">
+            {step < TOUR.length - 1 && (
+              <button
+                type="button"
+                onClick={endTour}
+                className="mr-auto text-xs font-semibold whitespace-nowrap text-muted transition hover:text-soil"
+              >
+                Pomiń samouczek
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              disabled={step === 0}
+              className={chip}
+            >
+              Wstecz
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                step < TOUR.length - 1 ? setStep(step + 1) : endTour()
+              }
+              className="rounded-full bg-leaf px-4 py-1.5 text-[13px] font-bold whitespace-nowrap text-white transition hover:bg-leaf-2"
+            >
+              {tourStep.next ?? "Dalej"}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-col gap-1.5">
+            <p className="text-[11px] font-bold tracking-[0.06em] text-[#557060] uppercase">
+              {question ? "Zapytaj jeszcze" : "Sugerowane pytania"}
+            </p>
+            <div className="flex max-h-[34vh] flex-col gap-1.5 overflow-y-auto">
+              {help.questions.map((q) => {
+                const current = q.id === questionId;
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => ask(q.id)}
+                    aria-current={current || undefined}
+                    className={`flex items-center gap-2.5 rounded-[14px] px-3 py-2 text-left text-[13.5px] font-semibold transition ${
+                      current
+                        ? "bg-leaf text-white"
+                        : `bg-white/80 hover:bg-white ${asked.includes(q.id) ? "text-[#557060]" : ""}`
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`grid size-[22px] shrink-0 place-items-center rounded-full text-xs ${
+                        current ? "bg-white/25" : "bg-leaf-soft text-leaf-2"
+                      }`}
+                    >
+                      ?
+                    </span>
+                    {q.q}
+                  </button>
+                );
+              })}
+            </div>
+            <form
+              onSubmit={askOwn}
+              className="mt-1 flex items-center gap-1.5 rounded-full bg-white/60 py-1 pr-1 pl-3.5"
+            >
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Albo zapytaj własnymi słowami…"
+                aria-label="Twoje pytanie"
+                className="h-8 min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted"
+              />
+              <button
+                type="submit"
+                aria-label="Zapytaj"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-leaf text-white transition hover:bg-leaf-2"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </form>
+          </div>
+        )}
       </div>
       <button
         type="button"
-        onClick={() => onOpenChange(!open)}
-        aria-label={open ? "Schowaj Matkę Ziemię" : "Pokaż Matkę Ziemię"}
-        className={`pointer-events-auto aspect-[600/820] transition-[height] duration-300 ${
-          open
-            ? "h-[min(28vh,190px)] shrink-0 md:h-[min(46vh,380px)]"
-            : // 1/3 pełnej wielkości z desktopu (na telefonie zamknięta jest ukryta)
-              "h-[calc(min(46vh,380px)/3)] shrink-0"
+        onClick={() => setSmall((s) => !s)}
+        aria-label={small ? "Powiększ Matkę Ziemię" : "Zmniejsz Matkę Ziemię"}
+        title="Kliknij, żeby zmniejszyć albo powiększyć"
+        className={`pointer-events-auto aspect-[600/820] shrink-0 transition-[height] duration-300 ${
+          small
+            ? "h-[min(16vh,110px)] md:h-[min(24vh,190px)]"
+            : "h-[min(28vh,190px)] md:h-[min(50vh,420px)]"
         }`}
       >
         <MotherEarth speaking={speaking} talking={talking} sticker />

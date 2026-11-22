@@ -138,17 +138,47 @@ body .leaflet-bar a:hover {
   background: var(--color-rail);
 }
 
-/* Karaoke w dymku Matki Ziemi */
-.karaoke span {
-  color: #a9b3aa;
-  transition: color 0.12s;
+/* Matka Ziemia mówi o jednym elemencie (data-guide): on zostaje wyraźny,
+   reszta lekko przygasa. Bez ramek i obwódek. */
+[data-guide] {
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
 }
-.karaoke span.said {
+html[data-guide-focus] [data-guide]:not([data-guide-on]) {
+  opacity: 0.3;
+}
+html[data-guide-focus] main[data-guide]:not([data-guide-on]) {
+  opacity: 1;
+  filter: brightness(0.55) saturate(0.7);
+}
+/* …i dostaje zieloną poświatę, żeby było widać nawet biały przycisk. */
+html[data-guide-focus] [data-guide][data-guide-on] {
+  position: relative;
+  z-index: 1;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px var(--color-leaf),
+    0 0 22px 6px rgb(31 157 80 / 0.45);
+}
+html[data-guide-focus] main[data-guide][data-guide-on] {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 4px var(--color-leaf);
+}
+
+/* Karaoke w dymku Matki Ziemi: cały tekst widać od razu,
+   a słowo, które właśnie mówi, świeci się na zielono. */
+.karaoke span {
   color: var(--color-soil);
+  border-radius: 4px;
+  transition:
+    color 0.12s,
+    background-color 0.12s;
 }
 .karaoke span.on {
-  color: var(--color-soil);
-  background: linear-gradient(transparent 62%, rgb(31 157 80 / 0.28) 62%);
+  color: #fff;
+  background: var(--color-leaf);
+  box-shadow: 0 0 0 2px var(--color-leaf);
 }
 
 @media (prefers-reduced-motion: reduce) {

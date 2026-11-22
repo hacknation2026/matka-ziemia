@@ -49,7 +49,7 @@ export default function ParcelPanel({
             <label htmlFor="parcelId" className="text-sm font-semibold">
               Numer działki ewidencyjnej
             </label>
-            <div className="flex gap-2">
+            <div data-guide="parcelId" className="flex gap-2">
               <input
                 id="parcelId"
                 name="parcelId"
@@ -64,6 +64,7 @@ export default function ParcelPanel({
                 <button
                   type="button"
                   title="Zapisz działkę"
+                  data-guide="zapisz"
                   aria-label="Zapisz działkę"
                   disabled={busy}
                   onClick={(e) => {
@@ -93,7 +94,7 @@ export default function ParcelPanel({
             </p>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div data-guide="crop" className="flex flex-col gap-2">
             <label htmlFor="crop" className="text-sm font-semibold">
               Aktualna uprawa
             </label>
@@ -109,7 +110,7 @@ export default function ParcelPanel({
             </select>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div data-guide="date" className="flex flex-col gap-2">
             <label htmlFor="analysisDate" className="text-sm font-semibold">
               Data analizy
             </label>
@@ -135,6 +136,7 @@ export default function ParcelPanel({
 
           <button
             type="submit"
+            data-guide="submit"
             disabled={submitting || busy}
             className="btn w-full"
           >

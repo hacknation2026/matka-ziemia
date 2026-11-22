@@ -128,6 +128,7 @@ export default function Rail({
               key={item.label}
               type="button"
               aria-pressed={!!helperOpen}
+              data-guide={item.label}
               onClick={onHelperToggle}
               className={TAB}
             >
@@ -139,6 +140,7 @@ export default function Rail({
         const active = item.label === current;
         const props = {
           "aria-current": active ? ("page" as const) : undefined,
+          "data-guide": item.label,
           className: TAB,
         };
         if (item.panel && onToggle) {

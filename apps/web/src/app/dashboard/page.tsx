@@ -31,6 +31,8 @@ export default async function DashboardPage({
       logoutAction={logout}
       parcels={parcels}
       initialPanel={panel === "dzialki" ? "Moje działki" : "Mapa"}
+      // znacznik w danych konta: nowe konto go nie ma, więc zobaczy samouczek
+      tourSeen={data.claims.user_metadata?.samouczek === true}
     />
   );
 }
