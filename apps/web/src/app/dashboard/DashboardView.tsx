@@ -164,8 +164,10 @@ export default function DashboardView({
     if (!sheet || !header || !content) return 0;
     if (!window.matchMedia("(width < 48rem)").matches) return 0;
     if (!open) return header.offsetHeight;
-    const area = sheet.parentElement?.clientHeight ?? Infinity;
-    return Math.min(header.offsetHeight + content.scrollHeight, area); // arkusz ma max-h-full
+    // Najwyżej pół mapy: arkusz bywa wysoki na cały ekran (formularz z kartami wody i terenu),
+    // a dopełnienie ≥ wysokości mapy psuje fitBounds — mapa zostawała oddalona na całą Polskę.
+    const half = (sheet.parentElement?.clientHeight ?? Infinity) / 2;
+    return Math.min(header.offsetHeight + content.scrollHeight, half);
   };
 
   // Kliknięcie aktywnej sekcji zwija/rozwija jej panel, innej — przełącza i rozwija.
